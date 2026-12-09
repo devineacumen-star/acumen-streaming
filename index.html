@@ -2116,11 +2116,7 @@ function openFootballPage() {
     footballPage.hidden = false;
     document.getElementById("football-fixtures").hidden = false;
     document.getElementById("football-match-detail").hidden = true;
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    return;
-  }
-
-  footballInitialized = true;
+    window.scrollTo({ top: 0, behavior: "smd = true;
   let footballFilter = "all";
 
 
@@ -2134,9 +2130,8 @@ async function loadFootballMatches() {
   fixtures.innerHTML = '<div class="empty">Loading matches...</div>';
 
   try {
-    const response = await fetch(
-      `/api/football/fixtures?status=${encodeURIComponent(footballFilter)}`
-    );
+    
+    const response = await fetch("https://api.esportex.site/api/streams");
 
     const data = await response.json();
 
