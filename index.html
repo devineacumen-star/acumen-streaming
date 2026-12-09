@@ -2099,7 +2099,7 @@ if (initialId) openDetail(initialId,initialType);
 
 let footballInitialized = false;
 
-function openFootballPage() {
+  function openFootballPage() {
   const main = document.querySelector("main");
   const footballPage = document.getElementById("football-page");
 
@@ -2108,17 +2108,25 @@ function openFootballPage() {
     return;
   }
 
-  // Reuse the existing setup when the user returns to this page.
-  if (footballInitialized) {
-    Array.from(main.children).forEach((section) => {
-      section.hidden = section !== footballPage;
-    });
-    footballPage.hidden = false;
-    document.getElementById("football-fixtures").hidden = false;
-    document.getElementById("football-match-detail").hidden = true;
-    window.scrollTo({ top: 0, behavior: "smd = true;
-  let footballFilter = "all";
+  Array.from(main.children).forEach((section) => {
+    section.hidden = section !== footballPage;
+  });
 
+  footballPage.hidden = false;
+
+  const fixtures = document.getElementById("football-fixtures");
+  const detail = document.getElementById("football-match-detail");
+
+  if (fixtures) fixtures.hidden = false;
+  if (detail) detail.hidden = true;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  footballInitialized = true;
+  loadFootballMatches();
+}
+
+let footballFilter = "all";
 
 async function loadFootballMatches() {
   const status = document.getElementById("football-status");
@@ -2131,114 +2139,57 @@ async function loadFootballMatches() {
 
   try {
     
-    const response = await fetch("https://api.esportex.site/api/streams");
+        const response = await fetch("https://api.esportex.site/api/streams");
+
+    if (!response.ok) {
+      throw new Error("Could not load football streams. Please try again.");
+    }
 
     const data = await response.json();
 
-    if (!response.ok) {
-      throw new Error(data.error || "Could not load matches.");
-    }
+        const matches = data.football || [];
+    window.footballMatches = matches;
 
-    const matches = data.football || [];
-window.footballMatches = matches;
-    if (matches.length === 0) {
-      status.textContent = "No matches found for this filter.";
-      fixtures.innerHTML =
-        '<div class="empty">No matches available right now.</div>';
-      return;
-    }
+    if (!matches.length) {
+  status.textContent = "No football streams available.";
+  fixtures.innerHTML = '<div class="empty">No football streams available right now.</div>';
+  return;
+}
 
-    status.textContent = `Showing ${matches.length} matches.`;
+status.textContent = "";
 
-    // Group fixtures by competition and country so the list is easier to scan.
-    const groups = new Map();
+fixtures.innerHTML = matches.map((match) => {
+  const title = escapeFootballText(match.tag || "Football stream");
+  const league = escapeFootballText(match.league || "Football");
+  const kickoff = escapeFootballText(
+    match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff time unavailable"
+  );
 
-    matches.forEach((match) => {
-      const leagueName = match.league || "Football";
-      const countryName = match.country || "";
-      const groupKey = `${leagueName}|||${countryName}`;
+  const servers = Array.isArray(match.iframes) ? match.iframes : [];
 
-      if (!groups.has(groupKey)) {
-        groups.set(groupKey, {
-          league: leagueName,
-          country: countryName,
-          matches: []
-        });
-      }
+  const watchLinks = servers.length
+    ? servers.map((server) => `
+        <a
+          class="football-match-open"
+          href="${escapeFootballText(server.url || "")}"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          WATCH · ${escapeFootballText(server.server || "Server")}
+        </a>
+      `).join("")
+    : "<p>No stream currently available.</p>";
 
-      groups.get(groupKey).matches.push(match);
-    });
+  return `
+    <article class="football-match-card">
+      <h3>${title}</h3>
+      <p>${league}</p>
+      <p>${kickoff}</p>
+      <div>${watchLinks}</div>
+    </article>
+  `;
+}).join("");
 
-    fixtures.innerHTML = [...groups.values()].map((group) => {
-      const cards = group.matches.map((match) => {
-        const hasScore =
-          match.homeScore !== null && match.homeScore !== undefined &&
-          match.awayScore !== null && match.awayScore !== undefined;
-
-        const score = hasScore
-          ? `${escapeFootballText(match.homeScore)} - ${escapeFootballText(match.awayScore)}`
-          : "vs";
-
-        const kickoffDate = new Date(match.kickoff);
-        const kickoff = Number.isNaN(kickoffDate.getTime())
-          ? "Kickoff time unavailable"
-          : kickoffDate.toLocaleString([], {
-              dateStyle: "medium",
-              timeStyle: "short"
-            });
-
-        const liveStatuses = ["1H", "2H", "HT", "ET", "P", "LIVE", "BT"];
-        const finishedStatuses = ["FT", "AET", "PEN"];
-        const isLive = liveStatuses.includes(match.status);
-
-        const label = isLive
-          ? "LIVE"
-          : finishedStatuses.includes(match.status)
-            ? "Finished"
-            : match.status === "PST"
-              ? "Postponed"
-              : match.statusText || "Scheduled";
-
-        return `
-          <button
-            type="button"
-            class="football-match-card${isLive ? " is-live" : ""}"
-            data-football-match-id="${escapeFootballText(match.id)}"
-            aria-label="${escapeFootballText(match.home)} versus ${escapeFootballText(match.away)}, ${escapeFootballText(label)}"
-          >
-            <div class="football-match-topline">
-              <span class="football-match-status${isLive ? " is-live" : ""}">
-                ${isLive ? '<span class="football-live-dot" aria-hidden="true"></span>' : ""}
-                ${escapeFootballText(label)}
-              </span>
-            </div>
-            <div class="football-match-teams">
-              <strong class="football-team">${escapeFootballText(match.home)}</strong>
-              <span class="football-match-score">${score}</span>
-              <strong class="football-team football-team-away">${escapeFootballText(match.away)}</strong>
-            </div>
-            <div class="football-match-meta">${escapeFootballText(kickoff)}</div>
-            <div class="football-match-venue">${escapeFootballText(match.venue || "Venue not listed")}</div>
-            <span class="football-match-open">View match details →</span>
-          </button>
-        `;
-      }).join("");
-
-      return `
-        <section class="football-league-group">
-          <div class="football-league-heading">
-            <div>
-              <h2 class="football-league-name">${escapeFootballText(group.league)}</h2>
-              ${group.country
-                ? `<span class="football-league-country">${escapeFootballText(group.country)}</span>`
-                : ""}
-            </div>
-            <span class="football-league-count">${group.matches.length} ${group.matches.length === 1 ? "match" : "matches"}</span>
-          </div>
-          <div class="football-match-list">${cards}</div>
-        </section>
-      `;
-    }).join("");
 
   } catch (error) {
     status.textContent = "Unable to load football matches.";
@@ -2262,111 +2213,6 @@ function escapeFootballText(value) {
   });
 }
 
-document.getElementById("football-fixtures").addEventListener("click", (event) => {
-  const matchButton = event.target.closest("[data-football-match-id]");
-
-  if (!matchButton) return;
-
-  const matchId = matchButton.dataset.footballMatchId;
-
-  const match = window.footballMatches?.find(
-    (item) => String(item.id) === String(matchId)
-  );
-
-  if (!match) {
-    alert("Match details are not available yet. Please try again.");
-    return;
-  }
-
-  document.getElementById("football-fixtures").hidden = true;
-  document.getElementById("football-match-detail").hidden = false;
-
-  document.getElementById("football-match-title").textContent =
-    `${match.home} vs ${match.away}`;
-
-  document.getElementById("football-match-meta").textContent =
-    `${match.league || "Football"}${match.country ? " · " + match.country : ""}`;
-
-  document.getElementById("football-home-team").textContent = match.home;
-  document.getElementById("football-away-team").textContent = match.away;
-
-  document.getElementById("football-match-score").textContent =
-    match.homeScore !== null && match.awayScore !== null
-      ? `${match.homeScore} - ${match.awayScore}`
-      : "vs";
-
-  document.getElementById("football-match-venue").textContent =
-    match.venue || "Venue not listed";
-
-  document.getElementById("football-match-detail-status").textContent =
-    match.statusText || match.status || "Scheduled";
-
-  const watchLinks = document.getElementById("football-watch-links");
-
-  if (watchLinks) {
-    const searchQuery =
-      `${match.home} vs ${match.away} ${match.league || "football"} official free live stream`;
-
-    const searchUrl =
-      `https://www.google.com/search?q=${encodeURIComponent(searchQuery)}`;
-
-    watchLinks.innerHTML = `
-      <div class="football-watch-card"
-           style="display:block;padding:20px;margin-top:24px;
-                  border-radius:12px;background:#202020;color:white;">
-
-        <h3 style="margin-top:0;">Where to Watch for Free</h3>
-
-        <p>
-          Check these official sources for free viewing options.
-          Availability depends on the match and your location.
-        </p>
-
-        <p>
-          <a href="https://www.fifa.com/fifaplus"
-             target="_blank"
-             rel="noopener noreferrer"
-             style="display:inline-block;padding:10px 14px;
-                    margin:5px 0;border-radius:8px;
-                    background:#383838;color:white;">
-            Check FIFA+
-          </a>
-        </p>
-
-        <p>
-          <a href="https://wheretowatch.football/"
-             target="_blank"
-             rel="noopener noreferrer"
-             style="display:inline-block;padding:10px 14px;
-                    margin:5px 0;border-radius:8px;
-                    background:#383838;color:white;">
-            Find Official Broadcasters
-          </a>
-        </p>
-
-        <p>
-          <a href="${searchUrl}"
-             target="_blank"
-             rel="noopener noreferrer"
-             style="display:inline-block;padding:10px 14px;
-                    margin:5px 0;border-radius:8px;
-                    background:#383838;color:white;">
-            Find Free Options for This Match
-          </a>
-        </p>
-
-        <small style="display:block;margin-top:12px;">
-          Only use streams authorized for your location.
-          Some matches may not have a free live stream.
-        </small>
-
-      </div>
-    `;
-  }
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
-
 const footballBackButton = document.getElementById("football-match-back");
 
 if (footballBackButton) {
@@ -2380,16 +2226,12 @@ if (footballBackButton) {
 
 document.querySelectorAll(".football-filter").forEach((button) => {
   button.addEventListener("click", () => {
-    footballFilter = button.dataset.footballFilter;
-
     document.querySelectorAll(".football-filter").forEach((filterButton) => {
       filterButton.setAttribute(
         "aria-pressed",
         String(filterButton === button)
       );
     });
-
-    loadFootballMatches();
   });
 });
 
@@ -2409,6 +2251,5 @@ loadFootballMatches();
 }
 </script>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e574f9"}'></script><!-- Cloudflare Pages Analytics -->
-<script src="football.js"></script>
 </body>
 </html>
