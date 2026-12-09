@@ -2235,21 +2235,7 @@ document.querySelectorAll(".football-filter").forEach((button) => {
   });
 });
 
-// Show the football page and hide the other main sections.
-Array.from(main.children).forEach((section) => {
-  section.hidden = section !== footballPage;
-});
-
-footballPage.hidden = false;
-
-// Show the match list and hide match details.
-document.getElementById("football-fixtures").hidden = false;
-document.getElementById("football-match-detail").hidden = true;
-
-window.scrollTo({ top: 0, behavior: "smooth" });
-loadFootballMatches();
-}
 </script>
-<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e574f9"}'></script><!-- Cloudflare Pages Analytics -->
+<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e
 </body>
 </html>
