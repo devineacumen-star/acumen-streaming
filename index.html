@@ -2127,7 +2127,21 @@ let footballInitialized = false;
 }
 
 let footballFilter = "all";
+function getFootballMatchStatus(match) {
+  const now = Date.now();
 
+  const kickoff = new Date(match.kickoff.replace(" ", "T") + "+07:00").getTime();
+  const endTime = new Date(match.endTime.replace(" ", "T") + "+07:00").getTime();
+
+  if (!Number.isFinite(kickoff) || !Number.isFinite(endTime)) {
+    return "unknown";
+  }
+
+  if (now < kickoff) return "upcoming";
+  if (now >= endTime) return "finished";
+
+  return "live";
+}
 async function loadFootballMatches() {
   const status = document.getElementById("football-status");
   const fixtures = document.getElementById("football-fixtures");
@@ -2158,7 +2172,12 @@ async function loadFootballMatches() {
 
 status.textContent = "";
 
-fixtures.innerHTML = matches.map((match) => {
+const filteredMatches = matches.filter((match) => {
+  return footballFilter === "all" ||
+    getFootballMatchStatus(match) === footballFilter;
+});
+
+fixtures.innerHTML = filteredMatches.map((match) => {
   const title = escapeFootballText(match.tag || "Football stream");
   const league = escapeFootballText(match.league || "Football");
   const kickoff = escapeFootballText(
@@ -2226,12 +2245,32 @@ if (footballBackButton) {
 
 document.querySelectorAll(".football-filter").forEach((button) => {
   button.addEventListener("click", () => {
+    footballFilter = button.dataset.footballFilter;
+
     document.querySelectorAll(".football-filter").forEach((filterButton) => {
       filterButton.setAttribute(
         "aria-pressed",
         String(filterButton === button)
       );
     });
+
+    const status = document.getElementById("football-status");
+    if (status) status.textContent = "";
+
+    const fixtures = document.getElementById("football-fixtures");
+    const matches = window.footballMatches || [];
+
+    const filteredMatches = matches.filter((match) => {
+      return footballFilter === "all" ||
+        getFootballMatchStatus(match) === footballFilter;
+    });
+
+    if (!filteredMatches.length) {
+      fixtures.innerHTML = '<div class="empty">No matches in this category.</div>';
+      return;
+    }
+
+    loadFootballMatches();
   });
 });
 
