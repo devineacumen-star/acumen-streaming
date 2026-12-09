@@ -2139,7 +2139,7 @@ async function loadFootballMatches() {
       throw new Error(data.error || "Could not load matches.");
     }
 
-    const matches = data.results || [];
+    const matches = data.football || [];
 window.footballMatches = matches;
     if (matches.length === 0) {
       status.textContent = "No matches found for this filter.";
