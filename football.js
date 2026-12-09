@@ -36,8 +36,8 @@
 
         const kickoff = document.createElement("p");
         kickoff.textContent = match.kickoff
-          ? new Date(match.kickoff.replace(" ", "T") + "+07:00").toLocaleString()
-          : "Kickoff time unavailable";
+  ? "Kickoff (UTC+7): " + match.kickoff
+  : "Kickoff time unavailable";
         card.appendChild(kickoff);
 
         const servers = match.iframes || [];
