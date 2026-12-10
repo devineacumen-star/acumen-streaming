@@ -3199,11 +3199,19 @@ function renderAccountProfile(user) {
     user.display_name || "";
 }
 
+function updateAccountNavigation(isSignedIn) {
+  ["signin", "signup"].forEach(name => {
+    const button = document.querySelector(`[data-nav="${name}"]`);
+    if (button) button.hidden = isSignedIn;
+  });
+}
+
 // Load personal profile
 async function loadAccountProfile() {
   const token = localStorage.getItem("acumenfx_session");
 
   if (!token) {
+    updateAccountNavigation(false);
     openAccountPage("signin");
     return;
   }
@@ -3211,9 +3219,11 @@ async function loadAccountProfile() {
   try {
     const result = await accountRequest("/api/me", null, token);
     renderAccountProfile(result.user);
+    updateAccountNavigation(true);
 
   } catch (error) {
     localStorage.removeItem("acumenfx_session");
+    updateAccountNavigation(false);
     openAccountPage("signin");
     throw error;
   }
@@ -3248,6 +3258,7 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
     console.error("Sign-out request failed:", error);
   } finally {
     localStorage.removeItem("acumenfx_session");
+    updateAccountNavigation(false);
     stopPlayer();
     closeFootballPlayer();
     openAccountPage("signin");
@@ -3305,6 +3316,7 @@ editProfileForm?.addEventListener("submit", async event => {
 async function restoreAccountSession() {
   const token = localStorage.getItem("acumenfx_session");
 
+  updateAccountNavigation(false);
   if (!token) return;
 
   try {
@@ -3316,6 +3328,7 @@ async function restoreAccountSession() {
     }
   } catch (error) {
     localStorage.removeItem("acumenfx_session");
+    updateAccountNavigation(false);
     console.warn("Saved session could not be restored:", error.message);
   }
 }
