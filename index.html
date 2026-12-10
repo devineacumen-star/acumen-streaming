@@ -266,12 +266,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .episode-preview .episode-thumb{width:84px}
 }
 
-.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
-  justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
   background:rgba(7,10,10,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
 .bottom button{border:0;background:transparent;color:var(--muted);font-size:10px;
   display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:5px 10px;border-radius:8px}
+  min-width:0;padding:5px 4px;border-radius:8px}
+.bottom button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
 .bottom button[aria-current]{color:var(--ink);background:#ffffff0c}
 .empty{border:1px dashed var(--line);border-radius:10px;padding:18px;
   color:var(--muted);font-size:13px;text-align:center}
@@ -337,7 +340,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .logo{font-size:11px;gap:5px}
   .logo i{width:24px;height:24px}
   .icon-btn{padding:0 7px}
-  .bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bottom{grid-template-columns:repeat(3,minmax(0,1fr))}
   .bottom button{padding:5px 3px}
   .member-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .episode{grid-template-columns:76px minmax(0,1fr);gap:8px}
@@ -662,6 +665,50 @@ button:disabled{opacity:.5;cursor:not-allowed}
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+#profile-edit-menu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+#profile-edit-menu button {
+  width: 100%;
+  margin: 0;
+}
+
+.profile-edit-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-edit-form label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-edit-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff08;
+  color: var(--ink);
+  outline: none;
+}
+
+.profile-edit-form input:focus {
+  border-color: var(--accent);
 }
 
 #edit-profile-form label {
@@ -1098,7 +1145,30 @@ button:disabled{opacity:.5;cursor:not-allowed}
       Edit Profile
     </button>
 
-    <form id="edit-profile-form" hidden>
+    <div id="profile-edit-menu" hidden>
+      <button class="btn btn-ghost" id="edit-display-name" type="button">
+        Edit Display Name
+      </button>
+      <button class="btn btn-ghost" id="edit-username" type="button">
+        Change Username
+      </button>
+      <button class="btn btn-ghost" id="edit-email" type="button">
+        Change Email
+      </button>
+      <button class="btn btn-ghost" id="edit-password" type="button">
+        Change Password
+      </button>
+      <button class="btn btn-ghost" id="profile-forgot-password"
+        type="button">
+        Forgot Password
+      </button>
+      <button class="btn btn-ghost" id="profile-edit-close"
+        type="button">
+        Close
+      </button>
+    </div>
+
+    <form id="edit-profile-form" class="profile-edit-form" hidden>
       <label for="profile-display-name">Display name</label>
       <input id="profile-display-name" name="display_name"
         type="text" maxlength="50" autocomplete="name"
@@ -1109,6 +1179,69 @@ button:disabled{opacity:.5;cursor:not-allowed}
           Save Display Name
         </button>
         <button class="btn btn-ghost" id="edit-profile-cancel"
+          data-profile-form-cancel
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
+    <form id="edit-username-form" class="profile-edit-form" hidden>
+      <label for="profile-new-username">New username</label>
+      <input id="profile-new-username" name="username"
+        type="text" minlength="3" maxlength="20"
+        autocomplete="username" required>
+
+      <label for="profile-username-password">Current password</label>
+      <input id="profile-username-password" name="current_password"
+        type="password" autocomplete="current-password" required>
+
+      <div>
+        <button class="btn btn-primary" type="submit">
+          Save Username
+        </button>
+        <button class="btn btn-ghost" data-profile-form-cancel
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
+    <form id="edit-email-form" class="profile-edit-form" hidden>
+      <label for="profile-new-email">New email address</label>
+      <input id="profile-new-email" name="email"
+        type="email" maxlength="254" autocomplete="email" required>
+
+      <label for="profile-email-password">Current password</label>
+      <input id="profile-email-password" name="current_password"
+        type="password" autocomplete="current-password" required>
+
+      <div>
+        <button class="btn btn-primary" type="submit">
+          Change Email
+        </button>
+        <button class="btn btn-ghost" data-profile-form-cancel
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
+    <form id="edit-password-form" class="profile-edit-form" hidden>
+      <label for="profile-current-password">Current password</label>
+      <input id="profile-current-password" name="current_password"
+        type="password" autocomplete="current-password" required>
+
+      <label for="profile-new-password">New password</label>
+      <input id="profile-new-password" name="new_password"
+        type="password" minlength="8" maxlength="128"
+        autocomplete="new-password" required>
+
+      <div>
+        <button class="btn btn-primary" type="submit">
+          Change Password
+        </button>
+        <button class="btn btn-ghost" data-profile-form-cancel
           type="button">
           Cancel
         </button>
@@ -1129,7 +1262,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button data-nav="movies" type="button">◫<span>Movies</span></button>
   <button data-nav="tv" type="button">▭<span>TV</span></button>
   <button data-nav="mylist" type="button">♡<span>My List</span></button>
-  <button data-nav="football" type="button">⚽<span>Football Matches</span></button>
+  <button data-nav="football" type="button">⚽<span>Football</span></button>
   <button data-nav="profile" type="button">♙<span>My Profile</span></button>
   <button data-nav="signin" type="button">♙<span>Sign In</span></button>
   <button data-nav="signup" type="button">＋<span>Create Account</span></button>
@@ -3266,20 +3399,61 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
 });
 
 const editProfileButton = document.getElementById("edit-profile");
+const profileEditMenu = document.getElementById("profile-edit-menu");
 const editProfileForm = document.getElementById("edit-profile-form");
-const editProfileCancel = document.getElementById("edit-profile-cancel");
+const editUsernameForm = document.getElementById("edit-username-form");
+const editEmailForm = document.getElementById("edit-email-form");
+const editPasswordForm = document.getElementById("edit-password-form");
 
 editProfileButton?.addEventListener("click", () => {
-  editProfileForm.hidden = false;
+  profileEditMenu.hidden = false;
   editProfileButton.hidden = true;
-  document.getElementById("profile-display-name").focus();
 });
 
-editProfileCancel?.addEventListener("click", () => {
-  editProfileForm.hidden = true;
+document.getElementById("profile-edit-close")?.addEventListener("click", () => {
+  profileEditMenu.hidden = true;
   editProfileButton.hidden = false;
-  editProfileForm.querySelector(".account-message")?.remove();
 });
+
+function openProfileEditForm(form, focusSelector) {
+  profileEditMenu.hidden = true;
+  form.hidden = false;
+  form.querySelector(focusSelector)?.focus();
+}
+
+document.getElementById("edit-display-name")?.addEventListener("click", () => {
+  openProfileEditForm(editProfileForm, "#profile-display-name");
+});
+
+document.getElementById("edit-username")?.addEventListener("click", () => {
+  openProfileEditForm(editUsernameForm, "#profile-new-username");
+});
+
+document.getElementById("edit-email")?.addEventListener("click", () => {
+  openProfileEditForm(editEmailForm, "#profile-new-email");
+});
+
+document.getElementById("edit-password")?.addEventListener("click", () => {
+  openProfileEditForm(editPasswordForm, "#profile-current-password");
+});
+
+document.querySelectorAll("[data-profile-form-cancel]").forEach(button => {
+  button.addEventListener("click", () => {
+    const form = button.closest("form");
+    form.hidden = true;
+    form.querySelector(".account-message")?.remove();
+    profileEditMenu.hidden = false;
+  });
+});
+
+document.getElementById("profile-forgot-password")?.addEventListener(
+  "click",
+  () => {
+    document.getElementById("forgot-email").value =
+      document.getElementById("profile-email").textContent;
+    openAccountPage("forgot");
+  }
+);
 
 editProfileForm?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -3310,6 +3484,114 @@ editProfileForm?.addEventListener("submit", async event => {
   } finally {
     button.disabled = false;
     button.textContent = "Save Display Name";
+  }
+});
+
+editUsernameForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    accountMessage(form, "Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    const result = await accountRequest("/api/me/username", {
+      username: form.elements.username.value,
+      current_password: form.elements.current_password.value
+    }, token);
+
+    renderAccountProfile(result.user);
+    form.reset();
+    accountMessage(form, result.message, true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Username";
+  }
+});
+
+editEmailForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    accountMessage(form, "Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Changing...";
+
+  try {
+    const result = await accountRequest("/api/me/email", {
+      email: form.elements.email.value,
+      current_password: form.elements.current_password.value
+    }, token);
+
+    localStorage.removeItem("acumenfx_session");
+    updateAccountNavigation(false);
+    document.getElementById("verify-email").value = result.email;
+    accountMessage(
+      document.getElementById("verify-form"),
+      result.message,
+      true
+    );
+    openAccountPage("verify");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Change Email";
+  }
+});
+
+editPasswordForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    accountMessage(form, "Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Changing...";
+
+  try {
+    const result = await accountRequest("/api/me/password", {
+      current_password: form.elements.current_password.value,
+      new_password: form.elements.new_password.value
+    }, token);
+
+    localStorage.removeItem("acumenfx_session");
+    updateAccountNavigation(false);
+    stopPlayer();
+    closeFootballPlayer();
+    openAccountPage("signin");
+    accountMessage(document.getElementById("signin-form"), result.message, true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Change Password";
   }
 });
 

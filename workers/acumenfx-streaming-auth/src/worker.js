@@ -635,6 +635,7 @@ async function getSessionUser(request, env) {
       users.id,
       users.username,
       users.email,
+      users.password_hash,
       users.display_name,
       users.email_verified,
       users.created_at,
@@ -777,6 +778,261 @@ async function updateDisplayName(request, env) {
     return json({
       success: false,
       message: "Your profile could not be updated."
+    }, 500);
+  }
+}
+
+async function updateUsername(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const username = String(body.username || "").trim();
+  const currentPassword = String(body.current_password || "");
+
+  if (!/^[a-zA-Z0-9_.-]{3,20}$/.test(username) ||
+      !currentPassword || currentPassword.length > 128) {
+    return json({
+      success: false,
+      message: "Enter a valid username and your current password."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "change-username")) {
+      return json({
+        success: false,
+        message: "Too many username change attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    if (!await checkPassword(currentPassword, user.password_hash)) {
+      return json({
+        success: false,
+        message: "Your current password is incorrect."
+      }, 401);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id <> ?"
+    ).bind(username, user.id).first();
+
+    if (existing) {
+      return json({
+        success: false,
+        message: "That username is already in use."
+      }, 409);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.prepare(
+      "UPDATE users SET username = ?, updated_at = ? WHERE id = ?"
+    ).bind(username, now, user.id).run();
+
+    const updatedUser = await env.DB.prepare(`
+      SELECT id, username, email, display_name, email_verified,
+        created_at, updated_at
+      FROM users
+      WHERE id = ?
+    `).bind(user.id).first();
+
+    return json({
+      success: true,
+      message: "Your username has been updated.",
+      user: publicProfile(updatedUser)
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your username could not be updated."
+    }, 500);
+  }
+}
+
+async function updateEmail(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const email = String(body.email || "").trim().toLowerCase();
+  const currentPassword = String(body.current_password || "");
+
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !currentPassword ||
+    currentPassword.length > 128
+  ) {
+    return json({
+      success: false,
+      message: "Enter a valid email address and your current password."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "change-email")) {
+      return json({
+        success: false,
+        message: "Too many email change attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    if (!await checkPassword(currentPassword, user.password_hash)) {
+      return json({
+        success: false,
+        message: "Your current password is incorrect."
+      }, 401);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM users WHERE email = ? COLLATE NOCASE AND id <> ?"
+    ).bind(email, user.id).first();
+
+    if (existing) {
+      return json({
+        success: false,
+        message: "That email address is already in use."
+      }, 409);
+    }
+
+    const verification = await createCode(env, user.id, "signup");
+    const delivery = await sendEmail(
+      env,
+      email,
+      "Verify your new AcumenFx email",
+      `Hello ${user.username}, your AcumenFx verification code is ${verification.code}. It expires in 10 minutes.`
+    );
+
+    if (!delivery.ok) {
+      await env.DB.prepare(
+        "DELETE FROM verification_codes WHERE id = ?"
+      ).bind(verification.id).run();
+
+      return json({
+        success: false,
+        message: "We could not send the verification email. Please try again."
+      }, 502);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.batch([
+      env.DB.prepare(`
+        UPDATE users
+        SET email = ?, email_verified = 0, updated_at = ?
+        WHERE id = ?
+      `).bind(email, now, user.id),
+      env.DB.prepare(
+        "DELETE FROM sessions WHERE user_id = ?"
+      ).bind(user.id)
+    ]);
+
+    return json({
+      success: true,
+      message: "Your email has been changed. Verify the new address to sign in.",
+      verification_required: true,
+      email
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your email could not be changed."
+    }, 500);
+  }
+}
+
+async function updatePassword(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const currentPassword = String(body.current_password || "");
+  const newPassword = String(body.new_password || "");
+
+  if (
+    !currentPassword ||
+    currentPassword.length > 128 ||
+    newPassword.length < 8 ||
+    newPassword.length > 128
+  ) {
+    return json({
+      success: false,
+      message: "Enter your current password and a new password between 8 and 128 characters."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "change-password")) {
+      return json({
+        success: false,
+        message: "Too many password change attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    if (!await checkPassword(currentPassword, user.password_hash)) {
+      return json({
+        success: false,
+        message: "Your current password is incorrect."
+      }, 401);
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?"
+      ).bind(passwordHash, now, user.id),
+      env.DB.prepare(
+        "DELETE FROM sessions WHERE user_id = ?"
+      ).bind(user.id)
+    ]);
+
+    return json({
+      success: true,
+      message: "Your password has been changed. Please sign in again."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your password could not be changed."
     }, 500);
   }
 }
@@ -1029,6 +1285,18 @@ export default {
 
     if (path === "/api/me/display-name" && request.method === "POST") {
       return updateDisplayName(request, env);
+    }
+
+    if (path === "/api/me/username" && request.method === "POST") {
+      return updateUsername(request, env);
+    }
+
+    if (path === "/api/me/email" && request.method === "POST") {
+      return updateEmail(request, env);
+    }
+
+    if (path === "/api/me/password" && request.method === "POST") {
+      return updatePassword(request, env);
     }
 
     if (path === "/api/logout" && request.method === "POST") {

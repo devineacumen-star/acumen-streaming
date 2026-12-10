@@ -81,3 +81,15 @@ npx wrangler deploy --dry-run
 The Worker supports registration, login, email verification,
 verification-code resend, profile lookup, logout, password reset, and health
 checks. It uses PBKDF2 password hashes and stores session token hashes in D1.
+
+Authenticated account-management endpoints:
+
+- `POST /api/me/display-name`
+- `POST /api/me/username`
+- `POST /api/me/email`
+- `POST /api/me/password`
+
+Username, email, and password changes require the account's current password.
+Email changes send a verification code to the new address and invalidate
+existing sessions until the new address is verified. Password changes invalidate
+all existing sessions and require a fresh sign-in.
