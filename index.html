@@ -458,6 +458,125 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .football-team { font-size: 10px; }
 }
 
+/* AcumenFx Account Pages */
+
+#signin-page,
+#signup-page,
+#verify-page,
+#forgot-page,
+#reset-page,
+#profile-page {
+  padding: 30px 18px 100px;
+  color: var(--ink);
+}
+
+#signin-page h2,
+#signup-page h2,
+#verify-page h2,
+#forgot-page h2,
+#reset-page h2,
+#profile-page h2 {
+  font-size: 24px;
+  margin-bottom: 10px;
+}
+
+#signin-page p,
+#signup-page p,
+#verify-page p,
+#forgot-page p,
+#reset-page p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#signin-page form,
+#signup-page form,
+#verify-page form,
+#forgot-page form,
+#reset-page form {
+  max-width: 420px;
+  margin: 25px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#signin-page label,
+#signup-page label,
+#verify-page label,
+#forgot-page label,
+#reset-page label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#signin-page input,
+#signup-page input,
+#verify-page input,
+#forgot-page input,
+#reset-page input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff08;
+  color: var(--ink);
+  outline: none;
+}
+
+#signin-page input:focus,
+#signup-page input:focus,
+#verify-page input:focus,
+#forgot-page input:focus,
+#reset-page input:focus {
+  border-color: var(--accent);
+}
+
+#signin-page form .btn,
+#signup-page form .btn,
+#verify-page form .btn,
+#forgot-page form .btn,
+#reset-page form .btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.profile-card {
+  max-width: 420px;
+  margin: 25px auto;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff08;
+}
+
+.profile-avatar {
+  width: 65px;
+  height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #111;
+  font-size: 26px;
+  font-weight: 800;
+  margin-bottom: 15px;
+}
+
+.profile-details {
+  margin: 20px 0;
+  line-height: 1.8;
+  font-size: 13px;
+}
+
+.profile-card button {
+  margin: 5px 5px 5px 0;
+}
+
 </style>
 </head>
 
@@ -708,7 +827,142 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </section>
   </div>
 </section>
-</main>
+<section id="signin-page" class="wrap" hidden>
+  <h2>Welcome Back</h2>
+  <p>Sign in to your personal AcumenFx account.</p>
+
+  <form id="signin-form">
+    <label for="signin-identity">Username or Email</label>
+    <input id="signin-identity" name="identity"
+      type="text" placeholder="Username or email" required>
+
+    <label for="signin-password">Password</label>
+    <input id="signin-password" name="password"
+      type="password" placeholder="Your password" required>
+
+    <button class="btn btn-primary" type="submit">
+      Sign In
+    </button>
+
+    <p>
+      <button type="button" id="forgot-password-link">
+        Forgot Password?
+      </button>
+    </p>
+  </form>
+</section>
+
+<section id="signup-page" class="wrap" hidden>
+  <h2>Create Account</h2>
+  <p>Create your personal AcumenFx account.</p>
+
+  <form id="signup-form">
+    <label for="signup-username">Username</label>
+    <input id="signup-username" name="username"
+      type="text" placeholder="Choose a username" required>
+
+    <label for="signup-email">Email Address</label>
+    <input id="signup-email" name="email"
+      type="email" placeholder="Enter your email" required>
+
+    <label for="signup-password">Password</label>
+    <input id="signup-password" name="password"
+      type="password" placeholder="Create a password"
+      minlength="8" required>
+
+    <button class="btn btn-primary" type="submit">
+      Create Account
+    </button>
+  </form>
+</section>
+
+<section id="verify-page" class="wrap" hidden>
+  <h2>Verify Your Email</h2>
+  <p>Enter the six-digit verification code sent to your email address.</p>
+
+  <form id="verify-form">
+    <label for="verify-email">Email Address</label>
+    <input id="verify-email" type="email"
+      placeholder="Your email address" required>
+
+    <label for="verify-code">Verification Code</label>
+    <input id="verify-code" type="text"
+      inputmode="numeric" maxlength="6"
+      placeholder="000000" required>
+
+    <button class="btn btn-primary" type="submit">
+      Verify Email
+    </button>
+
+    <button class="btn btn-ghost" id="resend-code"
+      type="button">
+      Resend Code
+    </button>
+  </form>
+</section>
+
+<section id="forgot-page" class="wrap" hidden>
+  <h2>Forgot Your Password?</h2>
+  <p>Enter your registered email address and we'll send you a reset code.</p>
+
+  <form id="forgot-form">
+    <label for="forgot-email">Email Address</label>
+    <input id="forgot-email" type="email"
+      placeholder="Enter your registered email" required>
+
+    <button class="btn btn-primary" type="submit">
+      Send Reset Code
+    </button>
+  </form>
+</section>
+
+<section id="reset-page" class="wrap" hidden>
+  <h2>Create a New Password</h2>
+  <p>Enter the reset code sent to your email and choose a new password.</p>
+
+  <form id="reset-form">
+    <label for="reset-email">Email Address</label>
+    <input id="reset-email" type="email"
+      placeholder="Your email address" required>
+
+    <label for="reset-code">Reset Code</label>
+    <input id="reset-code" type="text"
+      inputmode="numeric" maxlength="6"
+      placeholder="000000" required>
+
+    <label for="new-password">New Password</label>
+    <input id="new-password" type="password"
+      minlength="8" placeholder="New password" required>
+
+    <button class="btn btn-primary" type="submit">
+      Reset Password
+    </button>
+  </form>
+</section>
+
+<section id="profile-page" class="wrap" hidden>
+  <h2>My Profile</h2>
+
+  <div class="profile-card">
+    <div class="profile-avatar">A</div>
+
+    <h3 id="profile-username">Username</h3>
+    <p id="profile-email">Email address</p>
+
+    <div class="profile-details">
+      <p>Account status: <span id="profile-status">Loading...</span></p>
+      <p>Member since: <span id="profile-joined">Loading...</span></p>
+    </div>
+
+    <button class="btn btn-ghost" id="edit-profile" type="button">
+      Edit Profile
+    </button>
+
+    <button class="btn btn-primary" id="logout-button" type="button">
+      Sign Out
+    </button>
+  </div>
+</section>
 
 <nav class="bottom" aria-label="Main navigation">
 
@@ -717,6 +971,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button data-nav="tv" type="button">▭<span>TV</span></button>
   <button data-nav="mylist" type="button">♡<span>My List</span></button>
   <button data-nav="football" type="button">⚽<span>Football Matches</span></button>
+  <button data-nav="signin" type="button">♙<span>Sign In</span></button>
+<button data-nav="signup" type="button">＋<span>Create Account</span></button>
 </nav>
 
 <script>
@@ -1849,6 +2105,12 @@ document.addEventListener("click", event => {
       case "football":
   openFootballPage();
   break;
+  case "signin":
+  openAccountPage("signin");
+  break;
+case "signup":
+  openAccountPage("signup");
+  break;
     }
     return;
   }
@@ -2097,6 +2359,22 @@ const initialId = initialUrl.searchParams.get("watch");
 const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
 if (initialId) openDetail(initialId,initialType);
 
+function openAccountPage(page) {
+  const main = document.querySelector("main");
+  const accountPage = document.getElementById(page + "-page");
+
+  if (!main || !accountPage) {
+    console.error("Account page could not be found:", page);
+    return;
+  }
+
+  Array.from(main.children).forEach(section => {
+    section.hidden = section !== accountPage;
+  });
+
+  accountPage.hidden = false;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 let footballInitialized = false;
 
   function openFootballPage() {
@@ -2276,5 +2554,262 @@ document.querySelectorAll(".football-filter").forEach((button) => {
 
 </script>
 <!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e
+
+<script>
+  const AUTH_API = "https://acumenfx-streaming-auth.devineacumen.workers.dev";
+
+function accountMessage(form, message, success = false) {
+  let output = form.querySelector(".account-message");
+
+  if (!output) {
+    output = document.createElement("p");
+    output.className = "account-message";
+    output.setAttribute("role", "status");
+    form.appendChild(output);
+  }
+
+  output.textContent = message;
+  output.style.color = success ? "#58d68d" : "#ff8b80";
+}
+
+async function accountRequest(path, data = null, token = null) {
+  const options = {
+    method: data === null ? "GET" : "POST",
+    headers: {}
+  };
+
+  if (data !== null) {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(data);
+  }
+
+  if (token) {
+    options.headers["Authorization"] = "Bearer " + token;
+  }
+
+  const response = await fetch(AUTH_API + path, options);
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Something went wrong.");
+  }
+
+  return result;
+}
+
+// Registration
+document.getElementById("signup-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "Creating account...";
+
+  try {
+    const result = await accountRequest("/api/register", {
+      username: form.elements.username.value,
+      email: form.elements.email.value,
+      password: form.elements.password.value
+    });
+
+    document.getElementById("verify-email").value =
+      form.elements.email.value.trim();
+
+    accountMessage(form, result.message, true);
+    form.reset();
+    openAccountPage("verify");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Create Account";
+  }
+});
+
+// Email verification
+document.getElementById("verify-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "Verifying...";
+
+  try {
+    const result = await accountRequest("/api/verify", {
+      email: document.getElementById("verify-email").value,
+      code: document.getElementById("verify-code").value
+    });
+
+    accountMessage(form, result.message, true);
+    form.reset();
+    openAccountPage("signin");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Verify Email";
+  }
+});
+
+// Resend verification code
+document.getElementById("resend-code")?.addEventListener("click", async () => {
+  const form = document.getElementById("verify-form");
+
+  try {
+    const result = await accountRequest("/api/resend-verification", {
+      email: document.getElementById("verify-email").value
+    });
+
+    accountMessage(form, result.message, true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  }
+});
+
+// Sign in
+document.getElementById("signin-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "Signing in...";
+
+  try {
+    const result = await accountRequest("/api/login", {
+      identity: document.getElementById("signin-identity").value,
+      password: document.getElementById("signin-password").value
+    });
+
+    localStorage.setItem("acumenfx_session", result.token);
+
+    form.reset();
+    await loadAccountProfile();
+    openAccountPage("profile");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Sign In";
+  }
+});
+
+// Forgot password navigation
+document.getElementById("forgot-password-link")?.addEventListener("click", () => {
+  openAccountPage("forgot");
+});
+
+// Request password reset code
+document.getElementById("forgot-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "Sending...";
+
+  try {
+    const email = document.getElementById("forgot-email").value;
+
+    const result = await accountRequest("/api/forgot", { email });
+
+    document.getElementById("reset-email").value = email;
+    accountMessage(form, result.message, true);
+    openAccountPage("reset");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send Reset Code";
+  }
+});
+
+// Reset password
+document.getElementById("reset-form")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+
+  button.disabled = true;
+  button.textContent = "Resetting...";
+
+  try {
+    const result = await accountRequest("/api/reset", {
+      email: document.getElementById("reset-email").value,
+      code: document.getElementById("reset-code").value,
+      password: document.getElementById("new-password").value
+    });
+
+    localStorage.removeItem("acumenfx_session");
+    accountMessage(form, result.message, true);
+    form.reset();
+    openAccountPage("signin");
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Reset Password";
+  }
+});
+
+// Load personal profile
+async function loadAccountProfile() {
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    openAccountPage("signin");
+    return;
+  }
+
+  try {
+    const result = await accountRequest("/api/me", null, token);
+    const user = result.user;
+
+    document.getElementById("profile-username").textContent = user.username;
+    document.getElementById("profile-email").textContent = user.email;
+    document.getElementById("profile-status").textContent =
+      user.email_verified ? "Verified" : "Not verified";
+
+    document.getElementById("profile-joined").textContent =
+      new Date(user.created_at * 1000).toLocaleDateString();
+
+    document.querySelector(".profile-avatar").textContent =
+      user.username.charAt(0).toUpperCase();
+
+  } catch (error) {
+    localStorage.removeItem("acumenfx_session");
+    openAccountPage("signin");
+    throw error;
+  }
+}
+
+// Sign out
+document.getElementById("logout-button")?.addEventListener("click", async () => {
+  const token = localStorage.getItem("acumenfx_session");
+
+  try {
+    if (token) {
+      await accountRequest("/api/logout", {}, token);
+    }
+  } catch (error) {
+    console.error("Sign-out request failed:", error);
+  } finally {
+    localStorage.removeItem("acumenfx_session");
+    openAccountPage("signin");
+  }
+});
+
+// Edit profile placeholder
+document.getElementById("edit-profile")?.addEventListener("click", () => {
+  alert("Profile editing will be available in a future update.");
+});
+</script>
 </body>
 </html>
