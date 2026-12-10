@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -655,6 +655,36 @@ button:disabled{opacity:.5;cursor:not-allowed}
   margin: 5px 5px 5px 0;
 }
 
+#edit-profile-form {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#edit-profile-form label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#edit-profile-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff08;
+  color: var(--ink);
+  outline: none;
+}
+
+#edit-profile-form input:focus {
+  border-color: var(--accent);
+}
+
 </style>
 </head>
 
@@ -1056,6 +1086,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="profile-avatar">A</div>
 
     <h3 id="profile-username">Username</h3>
+    <p id="profile-registered-username">Username: </p>
     <p id="profile-email">Email address</p>
 
     <div class="profile-details">
@@ -1067,11 +1098,30 @@ button:disabled{opacity:.5;cursor:not-allowed}
       Edit Profile
     </button>
 
+    <form id="edit-profile-form" hidden>
+      <label for="profile-display-name">Display name</label>
+      <input id="profile-display-name" name="display_name"
+        type="text" maxlength="50" autocomplete="name"
+        placeholder="Your display name">
+
+      <div>
+        <button class="btn btn-primary" type="submit">
+          Save Display Name
+        </button>
+        <button class="btn btn-ghost" id="edit-profile-cancel"
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
     <button class="btn btn-primary" id="logout-button" type="button">
       Sign Out
     </button>
   </div>
 </section>
+
+</main>
 
 <nav class="bottom" aria-label="Main navigation">
 
@@ -3129,6 +3179,26 @@ document.getElementById("reset-form")?.addEventListener("submit", async event =>
   }
 });
 
+function renderAccountProfile(user) {
+  const displayName = user.display_name || user.username;
+
+  document.getElementById("profile-username").textContent = displayName;
+  document.getElementById("profile-registered-username").textContent =
+    `Username: ${user.username}`;
+  document.getElementById("profile-email").textContent = user.email;
+  document.getElementById("member-home-name").textContent = displayName;
+  document.getElementById("profile-status").textContent =
+    user.email_verified ? "Verified" : "Not verified";
+
+  document.getElementById("profile-joined").textContent =
+    new Date(user.created_at * 1000).toLocaleDateString();
+
+  document.querySelector(".profile-avatar").textContent =
+    displayName.charAt(0).toUpperCase();
+  document.getElementById("profile-display-name").value =
+    user.display_name || "";
+}
+
 // Load personal profile
 async function loadAccountProfile() {
   const token = localStorage.getItem("acumenfx_session");
@@ -3140,19 +3210,7 @@ async function loadAccountProfile() {
 
   try {
     const result = await accountRequest("/api/me", null, token);
-    const user = result.user;
-
-    document.getElementById("profile-username").textContent = user.username;
-    document.getElementById("profile-email").textContent = user.email;
-    document.getElementById("member-home-name").textContent = user.username;
-    document.getElementById("profile-status").textContent =
-      user.email_verified ? "Verified" : "Not verified";
-
-    document.getElementById("profile-joined").textContent =
-      new Date(user.created_at * 1000).toLocaleDateString();
-
-    document.querySelector(".profile-avatar").textContent =
-      user.username.charAt(0).toUpperCase();
+    renderAccountProfile(result.user);
 
   } catch (error) {
     localStorage.removeItem("acumenfx_session");
@@ -3196,9 +3254,52 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
   }
 });
 
-// Edit profile placeholder
-document.getElementById("edit-profile")?.addEventListener("click", () => {
-  alert("Profile editing will be available in a future update.");
+const editProfileButton = document.getElementById("edit-profile");
+const editProfileForm = document.getElementById("edit-profile-form");
+const editProfileCancel = document.getElementById("edit-profile-cancel");
+
+editProfileButton?.addEventListener("click", () => {
+  editProfileForm.hidden = false;
+  editProfileButton.hidden = true;
+  document.getElementById("profile-display-name").focus();
+});
+
+editProfileCancel?.addEventListener("click", () => {
+  editProfileForm.hidden = true;
+  editProfileButton.hidden = false;
+  editProfileForm.querySelector(".account-message")?.remove();
+});
+
+editProfileForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    accountMessage(form, "Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    const displayName = form.elements.display_name.value.trim();
+    const result = await accountRequest("/api/me/display-name", {
+      display_name: displayName || null
+    }, token);
+
+    renderAccountProfile(result.user);
+    accountMessage(form, result.message, true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Display Name";
+  }
 });
 
 async function restoreAccountSession() {

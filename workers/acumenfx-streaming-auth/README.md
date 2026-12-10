@@ -1,8 +1,7 @@
 # AcumenFx streaming authentication Worker
 
-This directory contains the recovered source for the `acumenfx-streaming-auth`
-Cloudflare Worker. The source is kept unchanged from the live Worker; only
-Wrangler configuration and project documentation are added here.
+This directory contains the source for the `acumenfx-streaming-auth`
+Cloudflare Worker.
 
 ## Configuration
 
@@ -14,8 +13,7 @@ Wrangler configuration and project documentation are added here.
 - Resend binding: `RESEND_API_KEY`
 
 The D1 database ID and name were verified with the authenticated Cloudflare
-account. The Worker uses the existing database schema and does not run
-migrations.
+account.
 
 ## Secrets
 
@@ -26,8 +24,42 @@ For local development, copy `.dev.vars.example` to `.dev.vars` and set the
 secret there. `.dev.vars` is ignored by Git. Do not commit a populated
 `.dev.vars` file.
 
-The production secret is already managed by Cloudflare. This recovery project
-does not upload, replace, or remove any secret.
+Create a secret-bearing Worker version without printing the key:
+
+```sh
+npx wrangler versions secret put RESEND_API_KEY \
+  --name acumenfx-streaming-auth \
+  --message "Move Resend API key to encrypted Worker secret"
+```
+
+The command prompts for the secret and prints the new version ID. Do not pass
+the value on the command line, commit it, or write it to a file. Deploy that
+version only after confirming the key is valid, then test email delivery.
+If email delivery fails, redeploy the previous version ID to restore the old
+binding while the key is corrected.
+
+## Database migration
+
+The additive migration in `migrations/0001_add_display_name.sql` adds a nullable
+`display_name` column to `users`. It does not delete or rewrite user records.
+
+Validate the migration against an isolated local D1 database:
+
+```sh
+npx wrangler d1 migrations apply acumenfx-streaming-users --local --force
+```
+
+Confirm the pending remote migration:
+
+```sh
+npx wrangler d1 migrations list acumenfx-streaming-users --remote
+```
+
+Apply it only after the Worker and frontend checks pass:
+
+```sh
+npx wrangler d1 migrations apply acumenfx-streaming-users --remote
+```
 
 ## Development
 
@@ -46,6 +78,6 @@ Run a dry-run build without deploying:
 npx wrangler deploy --dry-run
 ```
 
-The recovered Worker supports registration, login, email verification,
+The Worker supports registration, login, email verification,
 verification-code resend, profile lookup, logout, password reset, and health
 checks. It uses PBKDF2 password hashes and stores session token hashes in D1.

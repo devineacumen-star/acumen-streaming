@@ -635,8 +635,10 @@ async function getSessionUser(request, env) {
       users.id,
       users.username,
       users.email,
+      users.display_name,
       users.email_verified,
-      users.created_at
+      users.created_at,
+      users.updated_at
     FROM sessions
     JOIN users ON users.id = sessions.user_id
     WHERE sessions.id = ?
@@ -646,6 +648,17 @@ async function getSessionUser(request, env) {
   `).bind(tokenHash, now).first();
 
   return result || null;
+}
+
+function publicProfile(user) {
+  return {
+    username: user.username,
+    email: user.email,
+    display_name: user.display_name || null,
+    email_verified: user.email_verified === 1,
+    created_at: user.created_at,
+    updated_at: user.updated_at
+  };
 }
 
 async function profile(request, env) {
@@ -661,18 +674,109 @@ async function profile(request, env) {
 
     return json({
       success: true,
-      user: {
-        username: user.username,
-        email: user.email,
-        email_verified: user.email_verified === 1,
-        created_at: user.created_at
-      }
+      user: publicProfile(user)
     });
 
   } catch {
     return json({
       success: false,
       message: "Your profile could not be loaded."
+    }, 500);
+  }
+}
+
+function sanitizeDisplayName(value) {
+  if (value === null) {
+    return { valid: true, value: null };
+  }
+
+  if (typeof value !== "string") {
+    return { valid: false };
+  }
+
+  const displayName = value
+    .normalize("NFKC")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (Array.from(displayName).length > 50) {
+    return { valid: false };
+  }
+
+  return {
+    valid: true,
+    value: displayName || null
+  };
+}
+
+async function updateDisplayName(request, env) {
+  const body = await readBody(request);
+
+  if (!body || !Object.prototype.hasOwnProperty.call(body, "display_name")) {
+    return json({
+      success: false,
+      message: "Enter a display name."
+    }, 400);
+  }
+
+  const displayName = sanitizeDisplayName(body.display_name);
+
+  if (!displayName.valid) {
+    return json({
+      success: false,
+      message: "Display name must be a string of 50 characters or fewer."
+    }, 400);
+  }
+
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET display_name = ?, updated_at = ?
+      WHERE id = ?
+    `).bind(displayName.value, now, user.id).run();
+
+    const updatedUser = await env.DB.prepare(`
+      SELECT
+        id,
+        username,
+        email,
+        display_name,
+        email_verified,
+        created_at,
+        updated_at
+      FROM users
+      WHERE id = ?
+    `).bind(user.id).first();
+
+    if (!updatedUser) {
+      return json({
+        success: false,
+        message: "Your profile could not be updated."
+      }, 500);
+    }
+
+    return json({
+      success: true,
+      message: "Your display name has been updated.",
+      user: publicProfile(updatedUser)
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your profile could not be updated."
     }, 500);
   }
 }
@@ -921,6 +1025,10 @@ export default {
 
     if ((path === "/api/me" || path === "/api/profile") && request.method === "GET") {
       return profile(request, env);
+    }
+
+    if (path === "/api/me/display-name" && request.method === "POST") {
+      return updateDisplayName(request, env);
     }
 
     if (path === "/api/logout" && request.method === "POST") {
