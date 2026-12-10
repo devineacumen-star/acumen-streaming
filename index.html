@@ -577,23 +577,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
   margin: 5px 5px 5px 0;
 }
 
-
-/* Account access gate: hide browsing controls until a session is verified. */
-body:not(.authenticated) .search,
-body:not(.authenticated) #btn-mylist,
-body:not(.authenticated) [data-nav="home"],
-body:not(.authenticated) [data-nav="movies"],
-body:not(.authenticated) [data-nav="tv"],
-body:not(.authenticated) [data-nav="mylist"],
-body:not(.authenticated) [data-nav="football"] {
-  display: none !important;
-}
-
-
-body:not(.authenticated) main > section:not(#signin-page):not(#signup-page):not(#verify-page):not(#forgot-page):not(#reset-page) {
-  display: none !important;
-}
-
 </style>
 </head>
 
@@ -981,8 +964,6 @@ body:not(.authenticated) main > section:not(#signin-page):not(#signup-page):not(
   </div>
 </section>
 
-</main>
-
 <nav class="bottom" aria-label="Main navigation">
 
   <button data-nav="home" aria-current="page" type="button">⌂<span>Home</span></button>
@@ -1049,7 +1030,6 @@ let currentHero = null;
 let allMovies = [];
 let allTV = [];
 let searchActive = false;
-var acumenFxAuthenticated = false;
 const seasonCache = new Map();
 
 const hero = {
@@ -1129,30 +1109,8 @@ function normalizeItem(item, type) {
 /* ---------- API helpers ---------- */
 
 async function requestJson(url) {
-  const token = localStorage.getItem("acumenfx_session");
-  if (!token) {
-    openAccountPage("signin");
-    throw new Error("Please sign in to access this content.");
-  }
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`
-    },
-    cache: "no-store"
-  });
+  const response = await fetch(url);
   const data = await response.json().catch(() => ({}));
-
-  if (response.status === 401) {
-    localStorage.removeItem("acumenfx_session");
-    acumenFxAuthenticated = false;
-    document.body.classList.remove("authenticated");
-    openAccountPage("signin");
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);
   }
@@ -1190,38 +1148,103 @@ async function apiTVSeason(id, seasonNumber) {
 }
 
 async function getMoviePopular(page = 1) {
+  try {
+    const local = new URL("/api/movies", location.origin);
+    local.searchParams.set("page", String(page));
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiMoviePopular(page);
 }
 async function getTVPopular(page = 1) {
+  try {
+    const local = new URL("/api/tv", location.origin);
+    local.searchParams.set("page", String(page));
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiTVPopular(page);
 }
 async function searchMovieAPI(query) {
+  try {
+    const local = new URL("/api/movies", location.origin);
+    local.searchParams.set("q", query);
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiMovieSearch(query);
 }
 async function searchTVAPI(query) {
+  try {
+    const local = new URL("/api/tv", location.origin);
+    local.searchParams.set("q", query);
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiTVSearch(query);
 }
 async function getMovieDetails(id) {
+  try {
+    const local = await requestJson(`/api/movies/${Number(id)}`);
+    if (local?.id) return local;
+  } catch {}
   return apiMovieDetails(id);
 }
 async function getTVDetails(id) {
+  try {
+    const local = await requestJson(`/api/tv/${Number(id)}`);
+    if (local?.id) return local;
+  } catch {}
   return apiTVDetails(id);
 }
+
 async function getTVSeason(id, seasonNumber) {
   const key = `${id}:${seasonNumber}`;
-  if (seasonCache.has(key)) return seasonCache.get(key);
-  const data = await apiTVSeason(id, seasonNumber);
-  const hasEpisodes = Array.isArray(data) ||
-    Array.isArray(data?.episodes) ||
-    Array.isArray(data?.season?.episodes) ||
-    Array.isArray(data?.data?.episodes) ||
-    Array.isArray(data?.results);
-  if (!hasEpisodes) {
-    throw new Error("The TV season API did not return a readable episodes list.");
+
+  if (seasonCache.has(key)) {
+    return seasonCache.get(key);
   }
+
+  function hasEpisodes(data) {
+    return (
+      Array.isArray(data) ||
+      Array.isArray(data?.episodes) ||
+      Array.isArray(data?.season?.episodes) ||
+      Array.isArray(data?.data?.episodes) ||
+      Array.isArray(data?.results)
+    );
+  }
+
+  let data = null;
+
+  // Try the local API first.
+  try {
+    data = await requestJson(
+      `/api/tv/${Number(id)}/season/${Number(seasonNumber)}`
+    );
+  } catch (error) {
+    console.warn("Local TV season request failed:", error.message);
+  }
+
+  // If the local API returned no readable episodes,
+  // try the Cloudflare Worker instead.
+  if (!hasEpisodes(data)) {
+    data = await apiTVSeason(id, seasonNumber);
+  }
+
+  // Do not cache an empty or invalid response.
+  if (!hasEpisodes(data)) {
+    throw new Error(
+      "The TV season API did not return a readable episodes list."
+    );
+  }
+
   seasonCache.set(key, data);
   return data;
 }
+
+
+/* ---------- Cards and rails ---------- */
 
 function card(item) {
   const type = itemType(item);
@@ -1364,7 +1387,6 @@ function setBrowseMode(mode) {
 }
 
 async function loadCatalog(append = false) {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const modes = browseMode === "all" ? ["movie", "tv"] : [browseMode];
   const page = append ? currentPage + 1 : 1;
 
@@ -1462,7 +1484,6 @@ async function loadCatalog(append = false) {
   }
 }
 async function runSearch(query) {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const mode = browseMode;
   $("#status").textContent = "Searching…";
   $("#load-more").hidden = true;
@@ -1533,7 +1554,6 @@ $("#episode-status").textContent = "";
   $("#d-watch").hidden = type === "tv";
 }
 async function openDetail(id, type = "movie") {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const mediaType = type === "tv" ? "tv" : "movie";
   const mediaId = Number(id);
   if (!Number.isFinite(mediaId) || mediaId <= 0) return;
@@ -2007,7 +2027,6 @@ function addToHistory(item) {
   renderContinue();
 }
 function showMyList() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   goHome();
   $("#hero").hidden = true;
   showCatalogSections(true);
@@ -2040,15 +2059,9 @@ async function shareCurrent(title, overview, id, type) {
 /* ---------- Navigation ---------- */
 
 function goHome() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   requestVersion++;
   stopPlayer();
   currentDetail = null;
-  const accountIds = new Set(["signin-page", "signup-page", "verify-page", "forgot-page", "reset-page", "profile-page"]);
-  Array.from(document.querySelector("main").children).forEach(section => {
-    if (accountIds.has(section.id)) section.hidden = true;
-    else if (section.id !== "detail-page" && section.id !== "seasons-section" && section.id !== "football-match-detail") section.hidden = false;
-  });
   $("#detail-page").hidden = true;
   $("#catalog-wrap").hidden = false;
   $("#hero").hidden = false;
@@ -2079,14 +2092,8 @@ document.querySelectorAll("[data-mode]").forEach(button => {
 document.addEventListener("click", event => {
   const nav = event.target.closest("[data-nav]");
   if (nav) {
-    const requestedNav = nav.dataset.nav;
-    if (!acumenFxAuthenticated && !["signin", "signup"].includes(requestedNav)) {
-      activateNav("signin");
-      openAccountPage("signin");
-      return;
-    }
-    activateNav(requestedNav);
-    switch (requestedNav) {
+    activateNav(nav.dataset.nav);
+    switch (nav.dataset.nav) {
       case "home":
         setBrowseMode("all"); goHome(); loadCatalog(false); break;
       case "movies":
@@ -2109,14 +2116,12 @@ case "signup":
   }
   if (event.target.closest("#go-home")) {
     event.preventDefault();
-    if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
     activateNav("home");
     setBrowseMode("all");
     goHome();
     loadCatalog(false);
   }
   if (event.target.closest("#btn-mylist")) {
-    if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
     activateNav("mylist");
     showMyList();
   }
@@ -2347,6 +2352,12 @@ window.addEventListener("popstate", () => {
 
 updateCounts();
 setBrowseMode("all");
+loadCatalog(false);
+
+const initialUrl = new URL(location.href);
+const initialId = initialUrl.searchParams.get("watch");
+const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
+if (initialId) openDetail(initialId,initialType);
 
 function openAccountPage(page) {
   const main = document.querySelector("main");
@@ -2367,7 +2378,6 @@ function openAccountPage(page) {
 let footballInitialized = false;
 
   function openFootballPage() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const main = document.querySelector("main");
   const footballPage = document.getElementById("football-page");
 
@@ -2411,7 +2421,6 @@ function getFootballMatchStatus(match) {
   return "live";
 }
 async function loadFootballMatches() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const status = document.getElementById("football-status");
   const fixtures = document.getElementById("football-fixtures");
 
@@ -2422,10 +2431,15 @@ async function loadFootballMatches() {
 
   try {
     
-        const data = await requestJson(workerUrl("/api/football/streams"));
+        const response = await fetch("https://api.esportex.site/api/streams");
 
-    /* Football data is proxied by the authenticated Cloudflare Worker. */
-    const matches = data.football || [];
+    if (!response.ok) {
+      throw new Error("Could not load football streams. Please try again.");
+    }
+
+    const data = await response.json();
+
+        const matches = data.football || [];
     window.footballMatches = matches;
 
     if (!matches.length) {
@@ -2539,14 +2553,10 @@ document.querySelectorAll(".football-filter").forEach((button) => {
 });
 
 </script>
+<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e
 
 <script>
   const AUTH_API = "https://acumenfx-streaming-auth.devineacumen.workers.dev";
-
-function setAccessState(isAuthenticated) {
-  acumenFxAuthenticated = Boolean(isAuthenticated);
-  document.body.classList.toggle("authenticated", acumenFxAuthenticated);
-}
 
 function accountMessage(form, message, success = false) {
   let output = form.querySelector(".account-message");
@@ -2680,7 +2690,6 @@ document.getElementById("signin-form")?.addEventListener("submit", async event =
 
     form.reset();
     await loadAccountProfile();
-    setAccessState(true);
     openAccountPage("profile");
   } catch (error) {
     accountMessage(form, error.message);
@@ -2762,10 +2771,6 @@ async function loadAccountProfile() {
   try {
     const result = await accountRequest("/api/me", null, token);
     const user = result.user;
-    if (!user || user.email_verified !== true) {
-      throw new Error("Please verify your email address and sign in again.");
-    }
-    setAccessState(true);
 
     document.getElementById("profile-username").textContent = user.username;
     document.getElementById("profile-email").textContent = user.email;
@@ -2780,7 +2785,6 @@ async function loadAccountProfile() {
 
   } catch (error) {
     localStorage.removeItem("acumenfx_session");
-    setAccessState(false);
     openAccountPage("signin");
     throw error;
   }
@@ -2798,7 +2802,6 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
     console.error("Sign-out request failed:", error);
   } finally {
     localStorage.removeItem("acumenfx_session");
-    setAccessState(false);
     openAccountPage("signin");
   }
 });
@@ -2807,33 +2810,6 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
 document.getElementById("edit-profile")?.addEventListener("click", () => {
   alert("Profile editing will be available in a future update.");
 });
-
-// On every page load, verify the saved session before revealing any content.
-(async function initializeAcumenFxAccess() {
-  setAccessState(false);
-  const token = localStorage.getItem("acumenfx_session");
-  if (!token) {
-    openAccountPage("signin");
-    return;
-  }
-
-  try {
-    await loadAccountProfile();
-    setAccessState(true);
-    activateNav("home");
-    goHome();
-    const initialUrl = new URL(location.href);
-    const initialId = initialUrl.searchParams.get("watch");
-    const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
-    if (initialId) await openDetail(initialId, initialType);
-    else await loadCatalog(false);
-  } catch (error) {
-    console.warn("Saved session could not be restored:", error.message);
-    setAccessState(false);
-    openAccountPage("signin");
-  }
-})();
-
 </script>
 </body>
 </html>
