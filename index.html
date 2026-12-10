@@ -367,6 +367,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .football-match-card:focus-visible {
   box-shadow: 0 0 0 2px #ffb08d55;
 }
+.football-match-poster {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: #0b100d;
+}
+.football-match-poster-fallback {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 12px;
+  place-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  background: #0b100d;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
 .football-match-topline {
   display: flex;
   align-items: center;
@@ -443,9 +465,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .football-match-open {
   display: block;
   margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--accent);
   font-size: 9px;
   font-weight: 800;
+  cursor: pointer;
+  text-align: left;
 }
 @media(max-width:700px) {
   .football-match-list { grid-template-columns: 1fr; }
@@ -533,6 +560,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #forgot-page input:focus,
 #reset-page input:focus {
   border-color: var(--accent);
+}
+
+#verify-page input {
+  font-size: 16px;
 }
 
 #signin-page form .btn,
@@ -882,12 +913,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   <form id="verify-form">
     <label for="verify-email">Email Address</label>
-    <input id="verify-email" type="email"
+    <input id="verify-email" name="email" type="email"
+      autocomplete="email"
       placeholder="Your email address" required>
 
     <label for="verify-code">Verification Code</label>
-    <input id="verify-code" type="text"
-      inputmode="numeric" maxlength="6"
+    <input id="verify-code" name="code" type="text"
+      inputmode="numeric" autocomplete="one-time-code"
+      maxlength="6" pattern="[0-9]{6}" enterkeyhint="done"
       placeholder="000000" required>
 
     <button class="btn btn-primary" type="submit">
@@ -896,7 +929,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
     <button class="btn btn-ghost" id="resend-code"
       type="button">
-      Resend Code
+      Request Fresh Code
+    </button>
+
+    <button class="btn btn-ghost" id="verification-back-to-signin"
+      type="button">
+      Back to Sign In
     </button>
   </form>
 </section>
@@ -2500,27 +2538,44 @@ const filteredMatches = matches.filter((match) => {
 fixtures.innerHTML = filteredMatches.map((match) => {
   const title = escapeFootballText(match.tag || "Football stream");
   const league = escapeFootballText(match.league || "Football");
+  const poster = escapeFootballText(match.poster || "");
   const kickoff = escapeFootballText(
     match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff time unavailable"
   );
 
   const servers = Array.isArray(match.iframes) ? match.iframes : [];
+  const matchIndex = matches.indexOf(match);
 
   const watchLinks = servers.length
     ? servers.map((server) => `
-        <a
+        <button
           class="football-match-open"
-          href="${escapeFootballText(server.url || "")}"
-          target="_blank"
-          rel="noopener noreferrer"
+          type="button"
+          data-football-match-index="${matchIndex}"
+          data-football-server-index="${servers.indexOf(server)}"
         >
           WATCH · ${escapeFootballText(server.server || "Server")}
-        </a>
+        </button>
       `).join("")
     : "<p>No stream currently available.</p>";
 
   return `
     <article class="football-match-card">
+      ${poster ? `
+        <img
+          class="football-match-poster"
+          src="${poster}"
+          alt="${title}"
+          loading="lazy"
+        >
+        <div class="football-match-poster-fallback" hidden>
+          Match poster unavailable
+        </div>
+      ` : `
+        <div class="football-match-poster-fallback">
+          Match poster unavailable
+        </div>
+      `}
       <h3>${title}</h3>
       <p>${league}</p>
       <p>${kickoff}</p>
@@ -2529,6 +2584,13 @@ fixtures.innerHTML = filteredMatches.map((match) => {
   `;
 }).join("");
 
+fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    const fallback = image.nextElementSibling;
+    if (fallback) fallback.hidden = false;
+  });
+});
 
   } catch (error) {
     status.textContent = "Unable to load football matches.";
@@ -2537,6 +2599,111 @@ fixtures.innerHTML = filteredMatches.map((match) => {
   }
 }
 window.loadFootballMatches = loadFootballMatches;
+
+function splitFootballTeams(tag) {
+  const parts = String(tag || "").split(/\s+vs\s+/i);
+  return {
+    home: parts[0]?.trim() || "Home team",
+    away: parts[1]?.trim() || "Away team"
+  };
+}
+
+function footballServerChoices(match, matchIndex) {
+  const servers = Array.isArray(match.iframes) ? match.iframes : [];
+  return servers.map((server, serverIndex) => `
+    <button
+      class="football-match-open"
+      type="button"
+      data-football-match-index="${matchIndex}"
+      data-football-server-index="${serverIndex}"
+    >
+      WATCH · ${escapeFootballText(server.server || "Server")}
+    </button>
+  `).join("");
+}
+
+function openFootballMatch(match, server) {
+  const fixtures = document.getElementById("football-fixtures");
+  const detail = document.getElementById("football-match-detail");
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  const iframe = document.getElementById("embed-sportex-player");
+  const watchLinks = document.getElementById("football-watch-links");
+  const detailStatus = document.getElementById("football-match-detail-status");
+
+  if (!fixtures || !detail || !playerWrap || !iframe || !watchLinks ||
+      !detailStatus) {
+    console.error("Football player elements could not be found.");
+    return;
+  }
+
+  const matchIndex = window.footballMatches.indexOf(match);
+  const teams = splitFootballTeams(match.tag);
+  document.getElementById("football-match-title").textContent =
+    match.tag || "Football stream";
+  document.getElementById("football-match-meta").textContent =
+    `${match.league || "Football"} · ${
+      match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff unavailable"
+    }`;
+  document.getElementById("football-home-team").textContent = teams.home;
+  document.getElementById("football-away-team").textContent = teams.away;
+  document.getElementById("football-match-score").textContent = "- : -";
+  document.getElementById("football-match-venue").textContent =
+    match.venue || "Venue unavailable";
+
+  watchLinks.innerHTML = footballServerChoices(match, matchIndex);
+  fixtures.hidden = true;
+  detail.hidden = false;
+  iframe.onload = null;
+  iframe.onerror = null;
+
+  let serverUrl;
+  try {
+    serverUrl = new URL(server?.url || "");
+    if (serverUrl.protocol !== "https:") throw new Error("Invalid protocol");
+  } catch {
+    detailStatus.textContent =
+      "This stream URL is invalid. Choose another available server.";
+    playerWrap.hidden = true;
+    iframe.removeAttribute("src");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  detailStatus.textContent = "Loading stream...";
+  playerWrap.hidden = false;
+  iframe.title = `${match.tag || "Football stream"} · ${
+    server.server || "Server"
+  }`;
+  iframe.onload = () => {
+    detailStatus.textContent =
+      "Stream loaded. If it does not appear, try another server.";
+  };
+  iframe.onerror = () => {
+    detailStatus.textContent =
+      "Unable to load this stream. Try another available server.";
+  };
+  iframe.src = serverUrl.href;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function closeFootballPlayer() {
+  const fixtures = document.getElementById("football-fixtures");
+  const detail = document.getElementById("football-match-detail");
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  const iframe = document.getElementById("embed-sportex-player");
+
+  if (iframe) {
+    iframe.onload = null;
+    iframe.onerror = null;
+    iframe.removeAttribute("src");
+  }
+  if (playerWrap) playerWrap.hidden = true;
+  if (detail) detail.hidden = true;
+  if (fixtures) fixtures.hidden = false;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
 function escapeFootballText(value) {
   const entities = {
@@ -2555,13 +2722,40 @@ function escapeFootballText(value) {
 const footballBackButton = document.getElementById("football-match-back");
 
 if (footballBackButton) {
-  footballBackButton.addEventListener("click", () => {
-    document.getElementById("football-match-detail").hidden = true;
-    document.getElementById("football-fixtures").hidden = false;
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+  footballBackButton.addEventListener("click", closeFootballPlayer);
 }
+
+document.getElementById("football-fixtures")?.addEventListener(
+  "click",
+  (event) => {
+    const button = event.target.closest("[data-football-server-index]");
+    if (!button) return;
+
+    const match = window.footballMatches[
+      Number(button.dataset.footballMatchIndex)
+    ];
+    const server = match?.iframes?.[
+      Number(button.dataset.footballServerIndex)
+    ];
+    if (match && server) openFootballMatch(match, server);
+  }
+);
+
+document.getElementById("football-watch-links")?.addEventListener(
+  "click",
+  (event) => {
+    const button = event.target.closest("[data-football-server-index]");
+    if (!button) return;
+
+    const match = window.footballMatches[
+      Number(button.dataset.footballMatchIndex)
+    ];
+    const server = match?.iframes?.[
+      Number(button.dataset.footballServerIndex)
+    ];
+    if (match && server) openFootballMatch(match, server);
+  }
+);
 
 document.querySelectorAll(".football-filter").forEach((button) => {
   button.addEventListener("click", () => {
@@ -2616,6 +2810,11 @@ function accountMessage(form, message, success = false) {
   output.style.color = success ? "#58d68d" : "#ff8b80";
 }
 
+function emailVerificationRequired(error) {
+  const message = String(error?.message || "").toLowerCase();
+  return /email.*verif|verif.*email/.test(message);
+}
+
 async function accountRequest(path, data = null, token = null) {
   const options = {
     method: data === null ? "GET" : "POST",
@@ -2663,7 +2862,7 @@ document.getElementById("signup-form")?.addEventListener("submit", async event =
 
     accountMessage(
       document.getElementById("verify-form"),
-      `${result.message} Please check your email for a verification link.`,
+      `${result.message} Please check your email for a verification code.`,
       true
     );
     form.reset();
@@ -2688,13 +2887,16 @@ document.getElementById("verify-form")?.addEventListener("submit", async event =
 
   try {
     const result = await accountRequest("/api/verify", {
-      email: document.getElementById("verify-email").value,
-      code: document.getElementById("verify-code").value
+      email: document.getElementById("verify-email").value.trim(),
+      code: document.getElementById("verify-code").value.trim()
     });
 
-    accountMessage(form, result.message, true);
+    accountMessage(
+      form,
+      `${result.message} Your email is now verified. You can return to sign in.`,
+      true
+    );
     form.reset();
-    openAccountPage("signin");
   } catch (error) {
     accountMessage(form, error.message);
   } finally {
@@ -2706,17 +2908,29 @@ document.getElementById("verify-form")?.addEventListener("submit", async event =
 // Resend verification code
 document.getElementById("resend-code")?.addEventListener("click", async () => {
   const form = document.getElementById("verify-form");
+  const button = document.getElementById("resend-code");
+
+  button.disabled = true;
+  button.textContent = "Requesting...";
 
   try {
     const result = await accountRequest("/api/resend-verification", {
-      email: document.getElementById("verify-email").value
+      email: document.getElementById("verify-email").value.trim()
     });
 
     accountMessage(form, result.message, true);
   } catch (error) {
     accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Request Fresh Code";
   }
 });
+
+document.getElementById("verification-back-to-signin")?.addEventListener(
+  "click",
+  () => openAccountPage("signin")
+);
 
 // Sign in
 document.getElementById("signin-form")?.addEventListener("submit", async event => {
@@ -2740,7 +2954,20 @@ document.getElementById("signin-form")?.addEventListener("submit", async event =
     await loadAccountProfile();
     openAccountPage("profile");
   } catch (error) {
-    accountMessage(form, error.message);
+    if (emailVerificationRequired(error)) {
+      const identity = document.getElementById("signin-identity").value.trim();
+      const verifyEmail = document.getElementById("verify-email");
+      verifyEmail.value = identity.includes("@") ? identity : "";
+
+      accountMessage(
+        document.getElementById("verify-form"),
+        "Your email address is not verified. Enter your registered email and request a fresh verification code.",
+        false
+      );
+      openAccountPage("verify");
+    } else {
+      accountMessage(form, error.message);
+    }
   } finally {
     button.disabled = false;
     button.textContent = "Sign In";
