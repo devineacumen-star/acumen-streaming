@@ -280,6 +280,51 @@ button:disabled{opacity:.5;cursor:not-allowed}
   color:var(--muted);background:var(--card);font-size:11px}
 .mode-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:800}
 
+.member-home {
+  padding-top: 24px;
+  padding-bottom: 18px;
+}
+.member-home h1 {
+  margin: 4px 0 8px;
+  font-family: Georgia, serif;
+  font-size: clamp(28px, 7vw, 42px);
+}
+.member-home p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.member-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+.member-home-card {
+  min-height: 116px;
+  padding: 16px;
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.member-home-card strong {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 15px;
+}
+.member-home-card span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.member-home-card:hover,
+.member-home-card:focus-visible {
+  border-color: var(--accent);
+}
+
 @media(min-width:800px){
   .hero-body{padding:28px 24px}
   .wrap{padding:14px 24px 110px}
@@ -292,7 +337,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .logo{font-size:11px;gap:5px}
   .logo i{width:24px;height:24px}
   .icon-btn{padding:0 7px}
-  .bottom button{padding:5px 7px}
+  .bottom{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .bottom button{padding:5px 3px}
+  .member-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .episode{grid-template-columns:76px minmax(0,1fr);gap:8px}
   .episode-thumb{width:76px}
 }
@@ -638,6 +685,30 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </header>
 
 <main>
+<section id="member-home-page" class="wrap member-home" hidden>
+  <p>Welcome back, <strong id="member-home-name">Member</strong></p>
+  <h1>Member Home</h1>
+  <p>Choose what you want to explore today.</p>
+  <div class="member-home-grid">
+    <button class="member-home-card" data-nav="movies" type="button">
+      <strong>Movies</strong>
+      <span>Browse and watch verified member titles.</span>
+    </button>
+    <button class="member-home-card" data-nav="tv" type="button">
+      <strong>TV Shows</strong>
+      <span>Find series, seasons, and episodes.</span>
+    </button>
+    <button class="member-home-card" data-nav="football" type="button">
+      <strong>Football</strong>
+      <span>Browse fixtures and open verified streams.</span>
+    </button>
+    <button class="member-home-card" data-nav="profile" type="button">
+      <strong>My Profile</strong>
+      <span>View your account details.</span>
+    </button>
+  </div>
+</section>
+
 <section id="hero" class="hero">
   <img id="hero-img" alt="">
   <div class="hero-body">
@@ -1009,8 +1080,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <button data-nav="tv" type="button">▭<span>TV</span></button>
   <button data-nav="mylist" type="button">♡<span>My List</span></button>
   <button data-nav="football" type="button">⚽<span>Football Matches</span></button>
+  <button data-nav="profile" type="button">♙<span>My Profile</span></button>
   <button data-nav="signin" type="button">♙<span>Sign In</span></button>
-<button data-nav="signup" type="button">＋<span>Create Account</span></button>
+  <button data-nav="signup" type="button">＋<span>Create Account</span></button>
 </nav>
 
 <script>
@@ -2107,7 +2179,7 @@ function addToHistory(item) {
   renderContinue();
 }
 function showMyList() {
-  goHome();
+  goHome(false);
   $("#hero").hidden = true;
   showCatalogSections(true);
   const items = [...saved.values()];
@@ -2138,11 +2210,21 @@ async function shareCurrent(title, overview, id, type) {
 
 /* ---------- Navigation ---------- */
 
-function goHome() {
+function goHome(showDashboard = true) {
   requestVersion++;
   stopPlayer();
   currentDetail = null;
+  const main = document.querySelector("main");
+  const homeSections = new Set(["member-home-page", "hero", "catalog-wrap"]);
+
+  if (main) {
+    Array.from(main.children).forEach(section => {
+      section.hidden = !homeSections.has(section.id);
+    });
+  }
+
   $("#detail-page").hidden = true;
+  $("#member-home-page").hidden = !showDashboard;
   $("#catalog-wrap").hidden = false;
   $("#hero").hidden = false;
   const url = new URL(location.href);
@@ -2177,20 +2259,23 @@ document.addEventListener("click", event => {
       case "home":
         setBrowseMode("all"); goHome(); loadCatalog(false); break;
       case "movies":
-        setBrowseMode("movie"); goHome(); loadCatalog(false); break;
+        setBrowseMode("movie"); goHome(false); loadCatalog(false); break;
       case "tv":
-        setBrowseMode("tv"); goHome(); loadCatalog(false); break;
+        setBrowseMode("tv"); goHome(false); loadCatalog(false); break;
       case "mylist":
         showMyList(); break;
       case "football":
-  openFootballPage();
-  break;
-  case "signin":
-  openAccountPage("signin");
-  break;
-case "signup":
-  openAccountPage("signup");
-  break;
+        openFootballPage();
+        break;
+      case "profile":
+        openProfilePage();
+        break;
+      case "signin":
+        openAccountPage("signin");
+        break;
+      case "signup":
+        openAccountPage("signup");
+        break;
     }
     return;
   }
@@ -2423,6 +2508,7 @@ window.addEventListener("popstate", () => {
   const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
   if (id) openDetail(id,type);
   else {
+    activateNav("home");
     goHome();
     loadCatalog(false);
   }
@@ -2453,6 +2539,8 @@ function openAccountPage(page) {
   });
 
   accountPage.hidden = false;
+  activateNav(page === "profile" ? "profile" :
+    page === "signup" ? "signup" : "signin");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 let footballInitialized = false;
@@ -2958,7 +3046,8 @@ document.getElementById("signin-form")?.addEventListener("submit", async event =
 
     form.reset();
     await loadAccountProfile();
-    openAccountPage("profile");
+    activateNav("home");
+    goHome();
   } catch (error) {
     if (emailVerificationRequired(error)) {
       const identity = document.getElementById("signin-identity").value.trim();
@@ -3055,6 +3144,7 @@ async function loadAccountProfile() {
 
     document.getElementById("profile-username").textContent = user.username;
     document.getElementById("profile-email").textContent = user.email;
+    document.getElementById("member-home-name").textContent = user.username;
     document.getElementById("profile-status").textContent =
       user.email_verified ? "Verified" : "Not verified";
 
@@ -3071,6 +3161,23 @@ async function loadAccountProfile() {
   }
 }
 
+async function openProfilePage() {
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    openAccountPage("signin");
+    return;
+  }
+
+  openAccountPage("profile");
+
+  try {
+    await loadAccountProfile();
+  } catch {
+    return;
+  }
+}
+
 // Sign out
 document.getElementById("logout-button")?.addEventListener("click", async () => {
   const token = localStorage.getItem("acumenfx_session");
@@ -3083,6 +3190,7 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
     console.error("Sign-out request failed:", error);
   } finally {
     localStorage.removeItem("acumenfx_session");
+    stopPlayer();
     closeFootballPlayer();
     openAccountPage("signin");
   }
@@ -3092,6 +3200,26 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
 document.getElementById("edit-profile")?.addEventListener("click", () => {
   alert("Profile editing will be available in a future update.");
 });
+
+async function restoreAccountSession() {
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) return;
+
+  try {
+    await loadAccountProfile();
+    const initialUrl = new URL(location.href);
+    if (!initialUrl.searchParams.has("watch")) {
+      activateNav("home");
+      goHome();
+    }
+  } catch (error) {
+    localStorage.removeItem("acumenfx_session");
+    console.warn("Saved session could not be restored:", error.message);
+  }
+}
+
+restoreAccountSession();
 </script>
 </body>
 </html>
