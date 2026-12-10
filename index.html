@@ -513,16 +513,37 @@ button:disabled{opacity:.5;cursor:not-allowed}
   overflow-wrap: anywhere;
 }
 .football-match-open {
-  display: block;
-  margin-top: 10px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #111;
   font-size: 9px;
   font-weight: 800;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
+  white-space: nowrap;
+}
+.football-match-open:hover,
+.football-match-open:focus-visible {
+  background: #ffd1bd;
+  border-color: #ffd1bd;
+  outline: none;
+}
+.football-match-open:focus-visible {
+  box-shadow: 0 0 0 2px #ffb08d55;
+}
+#football-watch-links {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+  scrollbar-width: thin;
 }
 @media(max-width:700px) {
   .football-match-list { grid-template-columns: 1fr; }
