@@ -2624,7 +2624,11 @@ document.getElementById("signup-form")?.addEventListener("submit", async event =
     document.getElementById("verify-email").value =
       form.elements.email.value.trim();
 
-    accountMessage(form, result.message, true);
+    accountMessage(
+      document.getElementById("verify-form"),
+      `${result.message} Please check your email for a verification link.`,
+      true
+    );
     form.reset();
     openAccountPage("verify");
   } catch (error) {
