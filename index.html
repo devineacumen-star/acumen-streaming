@@ -1109,14 +1109,7 @@ function normalizeItem(item, type) {
 /* ---------- API helpers ---------- */
 
 async function requestJson(url) {
-  const requestUrl = new URL(url, location.href);
-  const token = requestUrl.origin === new URL(apiBase).origin
-    ? localStorage.getItem("acumenfx_session")
-    : null;
-  const options = token
-    ? { headers: { Authorization: `Bearer ${token}` } }
-    : {};
-  const response = await fetch(url, options);
+  const response = await fetch(url);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);
@@ -1891,6 +1884,37 @@ function makeEpisodeCard(series, season, episode) {
 
 /* ---------- Playback ---------- */
 
+async function requireVerifiedPlaybackAccount() {
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    openPlayerMessage(
+      "Sign in to your verified AcumenFx account before playback."
+    );
+    return false;
+  }
+
+  try {
+    const result = await accountRequest("/api/me", null, token);
+    const user = result.user;
+
+    if (!user || user.email_verified !== true) {
+      openPlayerMessage(
+        "Your email address is not verified. Verify your email before playback."
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    localStorage.removeItem("acumenfx_session");
+    openPlayerMessage(
+      "Could not verify your account. Sign in again before playback."
+    );
+    return false;
+  }
+}
+
 function showPlayerMessage(message) {
   const element = document.createElement("p");
   element.className = "player-message";
@@ -1908,7 +1932,9 @@ function setPlayerButtons() {
   $("#player-vidsrc").setAttribute("aria-pressed",String(activePlayer === "vidsrc"));
   $("#player-embed-su").setAttribute("aria-pressed",String(activePlayer === "embedSu"));
 }
-function startMoviePlayback(id, providerKey = activePlayer) {
+async function startMoviePlayback(id, providerKey = activePlayer) {
+  if (!await requireVerifiedPlaybackAccount()) return;
+
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.movieUrl !== "function" || !provider.movieUrl(id)) {
     openPlayerMessage("This movie player is not configured.");
@@ -1917,7 +1943,16 @@ function startMoviePlayback(id, providerKey = activePlayer) {
   mountPlayer(provider.movieUrl(id, providerKey), provider.name,
     `${itemName(currentDetail || {})} · Movie`, {type:"movie",id});
 }
-function startTVPlayback(id, season, episode, seriesTitle, episodeTitle, providerKey = activePlayer) {
+async function startTVPlayback(
+  id,
+  season,
+  episode,
+  seriesTitle,
+  episodeTitle,
+  providerKey = activePlayer
+) {
+  if (!await requireVerifiedPlaybackAccount()) return;
+
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.tvUrl !== "function" || !provider.tvUrl(id,season,episode)) {
     openPlayerMessage("This TV player is not configured.");
@@ -1957,15 +1992,15 @@ function mountPlayer(url, providerName, title, playback) {
 
   $("#player-wrap").scrollIntoView({behavior:"smooth",block:"start"});
 }
-function replayCurrent(providerKey) {
+async function replayCurrent(providerKey) {
   if (!currentPlayback) return;
   activePlayer = providerKey;
   const p = currentPlayback;
   if (p.type === "tv") {
-    startTVPlayback(p.id,p.season,p.episode,
+    await startTVPlayback(p.id,p.season,p.episode,
       itemName(currentDetail || {}),`Episode ${p.episode}`,providerKey);
   } else {
-    startMoviePlayback(p.id,providerKey);
+    await startMoviePlayback(p.id,providerKey);
   }
 }
 $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
