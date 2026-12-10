@@ -1,0 +1,943 @@
+
+const SITE_ORIGIN = "https://acumen-74p.pages.dev";
+const PASSWORD_ITERATIONS = 100000;
+const SESSION_DAYS = 30;
+const CODE_MINUTES = 10;
+
+function corsHeaders() {
+  return {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": SITE_ORIGIN,
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Vary": "Origin"
+  };
+}
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: corsHeaders()
+  });
+}
+
+function base64url(bytes) {
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function fromBase64url(value) {
+  const normal = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normal + "=".repeat((4 - normal.length % 4) % 4);
+  return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+}
+
+async function sha256(value) {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value)
+  );
+
+  return Array.from(new Uint8Array(digest))
+    .map(byte => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function makeCode() {
+  const limit = Math.floor(4294967296 / 1000000) * 1000000;
+  let number;
+
+  do {
+    number = crypto.getRandomValues(new Uint32Array(1))[0];
+  } while (number >= limit);
+
+  return String(number % 1000000).padStart(6, "0");
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt,
+      iterations: PASSWORD_ITERATIONS,
+      hash: "SHA-256"
+    },
+    key,
+    256
+  );
+
+  return `pbkdf2$${PASSWORD_ITERATIONS}$${base64url(salt)}$${base64url(new Uint8Array(bits))}`;
+}
+
+async function checkPassword(password, storedHash) {
+  try {
+    const parts = storedHash.split("$");
+
+    if (parts.length !== 4 || parts[0] !== "pbkdf2") {
+      return false;
+    }
+
+    const iterations = Number(parts[1]);
+
+    if (!Number.isInteger(iterations) || iterations < 1 || iterations > 1000000) {
+      return false;
+    }
+
+    const salt = fromBase64url(parts[2]);
+    const expected = fromBase64url(parts[3]);
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"]
+    );
+
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt,
+        iterations,
+        hash: "SHA-256"
+      },
+      key,
+      256
+    );
+
+    const actual = new Uint8Array(bits);
+
+    if (actual.length !== expected.length) {
+      return false;
+    }
+
+    let difference = 0;
+
+    for (let i = 0; i < actual.length; i++) {
+      difference |= actual[i] ^ expected[i];
+    }
+
+    return difference === 0;
+  } catch {
+    return false;
+  }
+}
+
+async function readBody(request) {
+  try {
+    const body = await request.json();
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return null;
+    }
+
+    return body;
+  } catch {
+    return null;
+  }
+}
+
+async function bumpRateLimit(env, rateKey, limit) {
+  const now = Math.floor(Date.now() / 1000);
+  const resetBefore = now - 900;
+
+  await env.DB.prepare(`
+    INSERT INTO auth_rate_limits
+      (rate_key, attempts, window_started_at, expires_at)
+    VALUES (?, 1, ?, ?)
+    ON CONFLICT(rate_key) DO UPDATE SET
+      attempts = CASE
+        WHEN auth_rate_limits.window_started_at <= ? THEN 1
+        ELSE auth_rate_limits.attempts + 1
+      END,
+      window_started_at = CASE
+        WHEN auth_rate_limits.window_started_at <= ? THEN ?
+        ELSE auth_rate_limits.window_started_at
+      END,
+      expires_at = ?
+  `).bind(
+    rateKey,
+    now,
+    now + 900,
+    resetBefore,
+    resetBefore,
+    now,
+    now + 900
+  ).run();
+
+  const result = await env.DB.prepare(
+    "SELECT attempts FROM auth_rate_limits WHERE rate_key = ?"
+  ).bind(rateKey).first();
+
+  return result && result.attempts <= limit;
+}
+
+async function checkRateLimit(request, env, action, limit = 5) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return bumpRateLimit(env, action + ":" + await sha256(ip), limit);
+}
+
+async function sendEmail(env, to, subject, message) {
+  if (!env.RESEND_API_KEY) {
+    console.error("email: RESEND_API_KEY is not configured on this Worker");
+    return { ok: false, status: 0, messageId: null, error: "missing_api_key" };
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${env.RESEND_API_KEY}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      from: "AcumenFx <onboarding@resend.dev>",
+      to: [to],
+      subject,
+      text: message
+    })
+  });
+
+  let payload = null;
+
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    console.error("email: Resend rejected the message", {
+      subject,
+      status: response.status,
+      resendName: payload && payload.name,
+      resendMessage: payload && payload.message
+    });
+
+    return {
+      ok: false,
+      status: response.status,
+      messageId: null,
+      error: (payload && (payload.name || payload.message)) || "rejected"
+    };
+  }
+
+  console.log("email: Resend accepted the message", {
+    subject,
+    status: response.status,
+    messageId: payload && payload.id
+  });
+
+  return {
+    ok: true,
+    status: response.status,
+    messageId: (payload && payload.id) || null,
+    error: null
+  };
+}
+
+async function createCode(env, userId, purpose) {
+  const code = makeCode();
+  const id = crypto.randomUUID();
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + CODE_MINUTES * 60;
+  const codeHash = await sha256(userId + ":" + code);
+
+  await env.DB.batch([
+    env.DB.prepare(
+      "DELETE FROM verification_codes WHERE user_id = ? AND purpose = ?"
+    ).bind(userId, purpose),
+
+    env.DB.prepare(`
+      INSERT INTO verification_codes
+        (id, user_id, code_hash, purpose, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).bind(id, userId, codeHash, purpose, expiresAt, now)
+  ]);
+
+  return { id, code, expiresAt };
+}
+
+async function register(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const username = String(body.username || "").trim();
+  const email = String(body.email || "").trim().toLowerCase();
+  const password = String(body.password || "");
+
+  if (!/^[a-zA-Z0-9_.-]{3,20}$/.test(username)) {
+    return json({
+      success: false,
+      message: "Username must be 3–20 characters using letters, numbers, dots, underscores or hyphens."
+    }, 400);
+  }
+
+  if (
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    return json({
+      success: false,
+      message: "Enter a valid email address."
+    }, 400);
+  }
+
+  if (password.length < 8 || password.length > 128) {
+    return json({
+      success: false,
+      message: "Password must be between 8 and 128 characters."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "register")) {
+      return json({
+        success: false,
+        message: "Too many registration attempts. Please try again later."
+      }, 429);
+    }
+
+    const existing = await env.DB.prepare(
+      "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1"
+    ).bind(username, email).first();
+
+    if (existing) {
+      return json({
+        success: false,
+        message: "That username or email is already registered."
+      }, 409);
+    }
+
+    const userId = crypto.randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    const passwordHash = await hashPassword(password);
+
+    await env.DB.prepare(`
+      INSERT INTO users
+        (id, username, email, password_hash, email_verified, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 0, ?, ?)
+    `).bind(userId, username, email, passwordHash, now, now).run();
+
+    const verification = await createCode(env, userId, "signup");
+
+    const delivery = await sendEmail(
+      env,
+      email,
+      "Verify your AcumenFx account",
+      `Hello ${username}, your AcumenFx verification code is ${verification.code}. It expires in 10 minutes.`
+    );
+
+    if (!delivery.ok) {
+      await env.DB.batch([
+        env.DB.prepare(
+          "DELETE FROM verification_codes WHERE id = ?"
+        ).bind(verification.id),
+        env.DB.prepare(
+          "DELETE FROM users WHERE id = ?"
+        ).bind(userId)
+      ]);
+
+      return json({
+        success: false,
+        message: "We could not send the verification email. Check the email service configuration."
+      }, 502);
+    }
+
+    return json({
+      success: true,
+      message: "Account created. Check your email for your verification code.",
+      verification_required: true
+    }, 201);
+
+  } catch {
+    return json({
+      success: false,
+      message: "Registration could not be completed. Please try again."
+    }, 500);
+  }
+}
+
+async function verifyEmail(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !/^\d{6}$/.test(code)
+  ) {
+    return json({
+      success: false,
+      message: "Enter a valid email address and six-digit code."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "verify")) {
+      return json({
+        success: false,
+        message: "Too many verification attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id, email_verified FROM users WHERE email = ?"
+    ).bind(email).first();
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Invalid or expired verification code."
+      }, 400);
+    }
+
+    if (user.email_verified === 1) {
+      return json({
+        success: true,
+        message: "Your email is already verified."
+      });
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    const verification = await env.DB.prepare(`
+      SELECT id, code_hash
+      FROM verification_codes
+      WHERE user_id = ?
+        AND purpose = 'signup'
+        AND expires_at > ?
+      ORDER BY created_at DESC
+      LIMIT 1
+    `).bind(user.id, now).first();
+
+    if (!verification) {
+      return json({
+        success: false,
+        message: "Invalid or expired verification code."
+      }, 400);
+    }
+
+    const submittedHash = await sha256(user.id + ":" + code);
+
+    if (submittedHash !== verification.code_hash) {
+      return json({
+        success: false,
+        message: "Invalid or expired verification code."
+      }, 400);
+    }
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?"
+      ).bind(now, user.id),
+
+      env.DB.prepare(
+        "DELETE FROM verification_codes WHERE user_id = ? AND purpose = 'signup'"
+      ).bind(user.id)
+    ]);
+
+    return json({
+      success: true,
+      message: "Your email has been verified successfully."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Email verification could not be completed."
+    }, 500);
+  }
+}
+
+async function resendVerification(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const email = String(body.email || "").trim().toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ success: false, message: "Enter a valid email address." }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "resend")) {
+      return json({
+        success: false,
+        message: "Too many requests. Please try again later."
+      }, 429);
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id, username, email_verified FROM users WHERE email = ?"
+    ).bind(email).first();
+
+    if (!user || user.email_verified === 1) {
+      return json({
+        success: true,
+        message: "If the account needs verification, a new code will be sent."
+      });
+    }
+
+    const verification = await createCode(env, user.id, "signup");
+
+    const delivery = await sendEmail(
+      env,
+      email,
+      "Your new AcumenFx verification code",
+      `Hello ${user.username}, your new verification code is ${verification.code}. It expires in 10 minutes.`
+    );
+
+    if (!delivery.ok) {
+      await env.DB.prepare(
+        "DELETE FROM verification_codes WHERE id = ?"
+      ).bind(verification.id).run();
+
+      return json({
+        success: false,
+        message: "We could not send the email. Please try again later."
+      }, 502);
+    }
+
+    return json({
+      success: true,
+      message: "A new verification code has been sent."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "The request could not be completed."
+    }, 500);
+  }
+}
+
+async function login(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const identity = String(body.identity || "").trim();
+  const password = String(body.password || "");
+
+  if (!identity || !password || password.length > 128) {
+    return json({
+      success: false,
+      message: "Enter your username or email and password."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "login")) {
+      return json({
+        success: false,
+        message: "Too many sign-in attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await env.DB.prepare(`
+      SELECT id, username, email, password_hash, email_verified
+      FROM users
+      WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE
+      LIMIT 1
+    `).bind(identity, identity.toLowerCase()).first();
+
+    if (!user || !await checkPassword(password, user.password_hash)) {
+      return json({
+        success: false,
+        message: "Incorrect username/email or password."
+      }, 401);
+    }
+
+    if (user.email_verified !== 1) {
+      return json({
+        success: false,
+        message: "Please verify your email address before signing in.",
+        verification_required: true
+      }, 403);
+    }
+
+    const token = base64url(crypto.getRandomValues(new Uint8Array(32)));
+    const tokenHash = await sha256(token);
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = now + SESSION_DAYS * 86400;
+
+    await env.DB.prepare(
+      "INSERT INTO sessions (id, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)"
+    ).bind(tokenHash, user.id, expiresAt, now).run();
+
+    return json({
+      success: true,
+      message: "You are signed in.",
+      token,
+      expires_at: expiresAt,
+      user: {
+        username: user.username,
+        email: user.email
+      }
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Sign-in could not be completed. Please try again."
+    }, 500);
+  }
+}
+
+function getBearerToken(request) {
+  const authorization = request.headers.get("Authorization") || "";
+  const match = authorization.match(/^Bearer\s+([A-Za-z0-9_-]+)$/i);
+  return match ? match[1] : null;
+}
+
+async function getSessionUser(request, env) {
+  const token = getBearerToken(request);
+
+  if (!token) {
+    return null;
+  }
+
+  const tokenHash = await sha256(token);
+  const now = Math.floor(Date.now() / 1000);
+
+  const result = await env.DB.prepare(`
+    SELECT
+      users.id,
+      users.username,
+      users.email,
+      users.email_verified,
+      users.created_at
+    FROM sessions
+    JOIN users ON users.id = sessions.user_id
+    WHERE sessions.id = ?
+      AND sessions.expires_at > ?
+      AND users.email_verified = 1
+    LIMIT 1
+  `).bind(tokenHash, now).first();
+
+  return result || null;
+}
+
+async function profile(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    return json({
+      success: true,
+      user: {
+        username: user.username,
+        email: user.email,
+        email_verified: user.email_verified === 1,
+        created_at: user.created_at
+      }
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your profile could not be loaded."
+    }, 500);
+  }
+}
+
+async function logout(request, env) {
+  try {
+    const token = getBearerToken(request);
+
+    if (token) {
+      const tokenHash = await sha256(token);
+
+      await env.DB.prepare(
+        "DELETE FROM sessions WHERE id = ?"
+      ).bind(tokenHash).run();
+    }
+
+    return json({
+      success: true,
+      message: "You have been signed out."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Sign-out could not be completed."
+    }, 500);
+  }
+}
+
+async function forgotPassword(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const email = String(body.email || "").trim().toLowerCase();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return json({ success: false, message: "Enter a valid email address." }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "forgot", 5)) {
+      return json({
+        success: false,
+        message: "Too many requests. Please try again later."
+      }, 429);
+    }
+
+    // Second limit keyed on the submitted address, applied before the account
+    // lookup so registered and unregistered addresses behave identically.
+    if (!await bumpRateLimit(env, "forgot-email:" + await sha256(email), 3)) {
+      return json({
+        success: false,
+        message: "Too many requests. Please try again later."
+      }, 429);
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id, username, email_verified FROM users WHERE email = ?"
+    ).bind(email).first();
+
+    if (user) {
+      const reset = await createCode(env, user.id, "reset");
+
+      const delivery = await sendEmail(
+        env,
+        email,
+        "Reset your AcumenFx password",
+        `Hello ${user.username}, your AcumenFx password reset code is ${reset.code}. It expires in 10 minutes (at ${new Date(reset.expiresAt * 1000).toUTCString()}). If you did not request this, you can ignore this email.`
+      );
+
+      if (!delivery.ok) {
+        await env.DB.prepare(
+          "DELETE FROM verification_codes WHERE id = ?"
+        ).bind(reset.id).run();
+
+        return json({
+          success: false,
+          message: "The reset email could not be sent. Please try again later."
+        }, 502);
+      }
+
+      console.log("forgot: reset code issued and email accepted", {
+        messageId: delivery.messageId
+      });
+    }
+
+    return json({
+      success: true,
+      message: "If a verified account exists for that email, a password reset code will be sent."
+    });
+
+  } catch (error) {
+    console.error("forgot: unexpected failure", { error: String(error) });
+
+    return json({
+      success: false,
+      message: "The password reset request could not be completed."
+    }, 500);
+  }
+}
+
+async function resetPassword(request, env) {
+  const body = await readBody(request);
+
+  if (!body) {
+    return json({ success: false, message: "Invalid request." }, 400);
+  }
+
+  const email = String(body.email || "").trim().toLowerCase();
+  const code = String(body.code || "").trim();
+  const password = String(body.password || "");
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !/^\d{6}$/.test(code)) {
+    return json({
+      success: false,
+      message: "Enter a valid email address and six-digit reset code."
+    }, 400);
+  }
+
+  if (password.length < 8 || password.length > 128) {
+    return json({
+      success: false,
+      message: "Your new password must be between 8 and 128 characters."
+    }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "reset")) {
+      return json({
+        success: false,
+        message: "Too many reset attempts. Please try again later."
+      }, 429);
+    }
+
+    const user = await env.DB.prepare(
+      "SELECT id FROM users WHERE email = ?"
+    ).bind(email).first();
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Invalid or expired reset code."
+      }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    const reset = await env.DB.prepare(`
+      SELECT id, code_hash
+      FROM verification_codes
+      WHERE user_id = ?
+        AND purpose = 'reset'
+        AND expires_at > ?
+      ORDER BY created_at DESC
+      LIMIT 1
+    `).bind(user.id, now).first();
+
+    if (!reset || await sha256(user.id + ":" + code) !== reset.code_hash) {
+      return json({
+        success: false,
+        message: "Invalid or expired reset code."
+      }, 400);
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?"
+      ).bind(passwordHash, now, user.id),
+
+      env.DB.prepare(
+        "DELETE FROM verification_codes WHERE user_id = ?"
+      ).bind(user.id),
+
+      env.DB.prepare(
+        "DELETE FROM sessions WHERE user_id = ?"
+      ).bind(user.id)
+    ]);
+
+    return json({
+      success: true,
+      message: "Your password has been reset. Please sign in with your new password."
+    });
+
+  } catch (error) {
+    console.error("reset: unexpected failure", { error: String(error) });
+
+    return json({
+      success: false,
+      message: "The password could not be reset. Please try again."
+    }, 500);
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: corsHeaders() });
+    }
+
+    if (!env.DB) {
+      return json({
+        success: false,
+        message: "Database connection is unavailable."
+      }, 503);
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (path === "/api/health" && request.method === "GET") {
+      try {
+        await env.DB.prepare("SELECT 1 AS ok").first();
+
+        return json({
+          success: true,
+          message: "AcumenFx authentication API is connected to D1."
+        });
+      } catch {
+        return json({
+          success: false,
+          message: "Database connection failed."
+        }, 500);
+      }
+    }
+
+    if (path === "/api/register" && request.method === "POST") {
+      return register(request, env);
+    }
+
+    if (path === "/api/verify" && request.method === "POST") {
+      return verifyEmail(request, env);
+    }
+
+    if (path === "/api/resend-verification" && request.method === "POST") {
+      return resendVerification(request, env);
+    }
+
+    if (path === "/api/login" && request.method === "POST") {
+      return login(request, env);
+    }
+
+    if ((path === "/api/me" || path === "/api/profile") && request.method === "GET") {
+      return profile(request, env);
+    }
+
+    if (path === "/api/logout" && request.method === "POST") {
+      return logout(request, env);
+    }
+
+    if (path === "/api/forgot" && request.method === "POST") {
+      return forgotPassword(request, env);
+    }
+
+    if (path === "/api/reset" && request.method === "POST") {
+      return resetPassword(request, env);
+    }
+
+    return json({
+      success: false,
+      message: "Endpoint not found."
+    }, 404);
+  }
+};
