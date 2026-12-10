@@ -2622,7 +2622,13 @@ function footballServerChoices(match, matchIndex) {
   `).join("");
 }
 
-function openFootballMatch(match, server) {
+async function openFootballMatch(match, server) {
+  if (!await requireVerifiedPlaybackAccount() ||
+      !localStorage.getItem("acumenfx_session")) {
+    openAccountPage("signin");
+    return;
+  }
+
   const fixtures = document.getElementById("football-fixtures");
   const detail = document.getElementById("football-match-detail");
   const playerWrap = document.getElementById("embed-sportex-player-wrap");
@@ -3077,6 +3083,7 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
     console.error("Sign-out request failed:", error);
   } finally {
     localStorage.removeItem("acumenfx_session");
+    closeFootballPlayer();
     openAccountPage("signin");
   }
 });
