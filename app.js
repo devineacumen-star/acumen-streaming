@@ -993,7 +993,10 @@ function stopPlayer() {
 }
 function setPlayerButtons() {
   $("#player-vidsrc").setAttribute("aria-pressed",String(activePlayer === "vidsrc"));
-  $("#player-embed-su").setAttribute("aria-pressed",String(activePlayer === "embedSu"));
+  $("#player-embed-su")?.setAttribute(
+    "aria-pressed",
+    String(activePlayer === "embedSu")
+  );
 }
 async function startMoviePlayback(id, providerKey = activePlayer) {
   if (!await requireVerifiedPlaybackAccount()) return;
@@ -1067,7 +1070,10 @@ async function replayCurrent(providerKey) {
   }
 }
 $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
-$("#player-embed-su").addEventListener("click", () => replayCurrent("embedSu"));
+$("#player-embed-su")?.addEventListener(
+  "click",
+  () => replayCurrent("embedSu")
+);
 $("#close-player").addEventListener("click", stopPlayer);
 $("#player-fullscreen").addEventListener("click", async () => {
   const player = $("#player");
