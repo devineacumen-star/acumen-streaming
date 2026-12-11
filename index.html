@@ -1568,20 +1568,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
 const apiBase = "https://acumenfx-tmdb.devineacumen.workers.dev";
 const imageBase = "https://image.tmdb.org/t/p";
 
+
 const PLAYER_CONFIG = {
   vidsrc: {
     name: "Src1",
-    movieUrl: id => `https://vidsrc.to/embed/movie/${encodeURIComponent(id)}`,
+    movieUrl: id =>
+      `https://vidsrc.to/embed/movie/${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
       `https://vidsrc.to/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
   },
+
   embedSu: {
     name: "Src2",
     movieUrl: id =>
       `https://vidcore.org/embed/movie/${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
       `https://vidcore.org/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
-  }
+  },
 
   superEmbed: {
     name: "Src3",
@@ -1590,7 +1593,6 @@ const PLAYER_CONFIG = {
     tvUrl: (id, season, episode) =>
       `https://multiembed.mov/?video_id=${encodeURIComponent(id)}&tmdb=1&s=${season}&e=${episode}`
   }
-
 };
 
 const $ = selector => document.querySelector(selector);
