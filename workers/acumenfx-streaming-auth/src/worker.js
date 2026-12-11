@@ -21,19 +21,6 @@ function json(data, status = 200) {
   });
 }
 
-function imageResponse(bytes, contentType, status = 200) {
-  return new Response(bytes, {
-    status,
-    headers: {
-      "Content-Type": contentType,
-      "Access-Control-Allow-Origin": SITE_ORIGIN,
-      "Cache-Control": "public, max-age=86400",
-      "X-Content-Type-Options": "nosniff",
-      "Vary": "Origin"
-    }
-  });
-}
-
 function base64url(bytes) {
   let binary = "";
   for (const byte of bytes) {
@@ -61,50 +48,6 @@ async function sha256(value) {
   return Array.from(new Uint8Array(digest))
     .map(byte => byte.toString(16).padStart(2, "0"))
     .join("");
-}
-
-async function footballPoster(request) {
-  try {
-    const url = new URL(request.url);
-    const source = url.searchParams.get("url");
-    const parsed = source ? new URL(source) : null;
-    const allowedHosts = [
-      "static.ppvservices.st",
-      "awsimages.detik.net.id",
-      "www.visionplus.id"
-    ];
-
-    if (!parsed ||
-        parsed.protocol !== "https:" ||
-        !allowedHosts.includes(parsed.hostname)) {
-      return json({
-        success: false,
-        message: "That poster host is not supported."
-      }, 400);
-    }
-
-    const response = await fetch(parsed.href, {
-      headers: { "User-Agent": "AcumenFx-Poster-Proxy/1.0" }
-    });
-    const contentType = response.headers.get("Content-Type") || "";
-
-    if (!response.ok || !contentType.startsWith("image/")) {
-      return json({
-        success: false,
-        message: "The poster could not be loaded."
-      }, 502);
-    }
-
-    return imageResponse(
-      await response.arrayBuffer(),
-      contentType.split(";")[0]
-    );
-  } catch {
-    return json({
-      success: false,
-      message: "The poster could not be loaded."
-    }, 400);
-  }
 }
 
 function makeCode() {
@@ -1683,11 +1626,6 @@ export default {
           message: "Database connection failed."
         }, 500);
       }
-
-    }
-
-    if (path === "/api/football-poster" && request.method === "GET") {
-      return footballPoster(request);
     }
 
     if (path === "/api/register" && request.method === "POST") {

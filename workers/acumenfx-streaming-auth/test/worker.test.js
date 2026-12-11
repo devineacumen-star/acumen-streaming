@@ -103,13 +103,3 @@ test("session endpoint rejects an unauthenticated request", async () => {
   );
   assert.equal(response.status, 401);
 });
-
-test("football poster endpoint rejects unsupported hosts", async () => {
-  const response = await worker.fetch(
-    new Request(
-      "https://worker.test/api/football-poster?url=https%3A%2F%2Fexample.com%2Fposter.jpg"
-    ),
-    { DB: fakeDatabase() }
-  );
-  assert.equal(response.status, 400);
-});
