@@ -1,4 +1,4 @@
-const CACHE = "acumenfx-static-v1";
+const CACHE = "acumenfx-static-v2";
 const SHELL = [
   "/",
   "/index.html",

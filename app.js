@@ -124,7 +124,11 @@ function mediaKey(type, id) {
   return `${type === "tv" ? "tv" : "movie"}:${Number(id)}`;
 }
 function img(path, size = "w500") {
-  return path ? `${imageBase}/${size}${path}` : "";
+  if (!path) return "";
+  if (/^https?:\/\//i.test(String(path))) {
+    return safeImage(String(path));
+  }
+  return `${imageBase}/${size}${String(path).startsWith("/") ? "" : "/"}${path}`;
 }
 function safeImage(url) {
   try {
@@ -305,10 +309,22 @@ function card(item) {
   poster.className = "poster";
   const image = document.createElement("img");
   image.loading = "lazy";
-  image.src = img(item.poster_path || item.poster, "w342") ||
-    img(item.backdrop_path, "w300") || safeImage(item.poster);
+  const posterSource = item.poster_path || item.poster;
+  const fallbackSource = item.poster_path
+    ? img(item.poster_path, "original")
+    : "";
+  image.src = img(posterSource, "w342") ||
+    img(item.backdrop_path, "w300");
   image.alt = `${itemName(item)} poster`;
-  image.onerror = () => image.removeAttribute("src");
+  image.dataset.fallback = fallbackSource;
+  image.onerror = () => {
+    if (image.dataset.fallback && image.src !== image.dataset.fallback) {
+      image.src = image.dataset.fallback;
+      delete image.dataset.fallback;
+    } else {
+      image.removeAttribute("src");
+    }
+  };
   poster.append(image);
 
   const left = document.createElement("span");
@@ -382,6 +398,17 @@ function renderHero(item) {
     safeImage(item.poster);
   if (background) {
     hero.img.src = background;
+    hero.img.dataset.fallback =
+      img(item.backdrop_path || item.poster_path, "original");
+    hero.img.onerror = () => {
+      if (hero.img.dataset.fallback &&
+          hero.img.src !== hero.img.dataset.fallback) {
+        hero.img.src = hero.img.dataset.fallback;
+        delete hero.img.dataset.fallback;
+      } else {
+        hero.img.removeAttribute("src");
+      }
+    };
     hero.img.alt = itemName(item);
   } else {
     hero.img.removeAttribute("src");
@@ -1600,7 +1627,8 @@ const filteredMatches = matches.filter((match) => {
 fixtures.innerHTML = filteredMatches.map((match) => {
   const title = escapeFootballText(match.tag || "Football stream");
   const league = escapeFootballText(match.league || "Football");
-  const poster = escapeFootballText(match.poster || "");
+  const poster = footballPosterUrl(match.poster);
+  const escapedPoster = escapeFootballText(poster);
   const kickoff = escapeFootballText(
     match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff time unavailable"
   );
@@ -1626,7 +1654,7 @@ fixtures.innerHTML = filteredMatches.map((match) => {
       ${poster ? `
         <img
           class="football-match-poster"
-          src="${poster}"
+          src="${escapedPoster}"
           alt="${title}"
           loading="lazy"
         >
@@ -1648,6 +1676,11 @@ fixtures.innerHTML = filteredMatches.map((match) => {
 
 fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
   image.addEventListener("error", () => {
+    const directSource = new URL(image.src).searchParams.get("url");
+    if (directSource && image.src !== directSource) {
+      image.src = directSource;
+      return;
+    }
     image.hidden = true;
     const fallback = image.nextElementSibling;
     if (fallback) fallback.hidden = false;
@@ -1790,6 +1823,13 @@ function escapeFootballText(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => {
     return entities[character];
   });
+}
+
+function footballPosterUrl(value) {
+  const poster = safeImage(value);
+  if (!poster) return "";
+  return "https://acumenfx-streaming-auth.devineacumen.workers.dev" +
+    "/api/football-poster?url=" + encodeURIComponent(poster);
 }
 
 const footballBackButton = document.getElementById("football-match-back");
