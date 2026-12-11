@@ -124,7 +124,9 @@ function mediaKey(type, id) {
   return `${type === "tv" ? "tv" : "movie"}:${Number(id)}`;
 }
 function img(path, size = "w500") {
-  return path ? `${imageBase}/${size}${path}` : "";
+  return path
+    ? `${imageBase}/${size}${path}?v=movie-poster-only`
+    : "";
 }
 function safeImage(url) {
   try {
