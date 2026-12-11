@@ -1,1000 +1,3 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#070a0a">
-<title>AcumenFx | Open Film Library</title>
-
-<style>
-:root{
-  --bg:#070a0a;--card:#141c18;--panel:#101514;
-  --line:#ffffff14;--line2:#2a3a32;--ink:#eef2ee;
-  --muted:#8fa098;--accent:#ffb08d;--accent2:#ed765f;
-  color-scheme:dark;font-family:ui-monospace,Menlo,monospace
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink)}
-[hidden]{display:none!important}
-button,input,select{font:inherit}
-button{cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-
-.hdr{
-  position:sticky;top:0;z-index:20;display:flex;align-items:center;
-  gap:10px;height:54px;padding:0 14px;background:rgba(7,10,10,.94);
-  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)
-}
-.logo{font-weight:900;display:flex;align-items:center;gap:8px;
-  color:var(--ink);text-decoration:none;white-space:nowrap}
-.logo i{width:26px;height:26px;display:grid;place-items:center;
-  border-radius:6px;background:var(--accent);color:#111;font-style:normal}
-.search{margin-left:auto;position:relative;width:42vw;max-width:260px}
-.search input{width:100%;height:36px;border:1px solid var(--line);
-  border-radius:9px;background:#ffffff08;padding:0 10px 0 32px;
-  color:var(--ink);font-size:12px}
-.search svg{position:absolute;left:10px;top:50%;
-  transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
-.icon-btn{height:36px;display:flex;align-items:center;justify-content:center;
-  gap:5px;border:1px solid var(--line);border-radius:9px;
-  background:#ffffff08;color:var(--muted);padding:0 9px}
-#list-count{background:var(--accent);color:#111;min-width:16px;height:16px;
-  border-radius:999px;display:inline-grid;place-items:center;font-size:10px;font-weight:900}
-.search{
-  z-index:50;
-}
-
-.search input{
-  padding-right:10px;
-}
-
-.search-suggestions{
-  position:absolute;
-  top:calc(100% + 8px);
-  left:0;
-  right:0;
-  z-index:100;
-  max-height:360px;
-  overflow-y:auto;
-  background:#101514;
-  border:1px solid #2a3a32;
-  border-radius:10px;
-  box-shadow:0 12px 30px #0009;
-}
-
-.search-suggestion{
-  display:flex;
-  align-items:center;
-  gap:10px;
-  width:100%;
-  padding:9px;
-  border:0;
-  border-bottom:1px solid #ffffff12;
-  background:transparent;
-  color:var(--ink);
-  text-align:left;
-  cursor:pointer;
-}
-
-.search-suggestion:last-child{
-  border-bottom:0;
-}
-
-.search-suggestion:hover,
-.search-suggestion:focus-visible{
-  background:#ffffff10;
-  outline:none;
-}
-
-.search-suggestion img{
-  width:42px;
-  height:60px;
-  flex:0 0 42px;
-  object-fit:cover;
-  border-radius:5px;
-  background:var(--card);
-}
-
-.search-suggestion-info{
-  min-width:0;
-}
-
-.search-suggestion-title{
-  display:block;
-  font-size:11px;
-  font-weight:800;
-  line-height:1.4;
-  overflow-wrap:anywhere;
-}
-
-.search-suggestion-meta{
-  display:block;
-  margin-top:4px;
-  color:var(--muted);
-  font-size:10px;
-}
-
-.search-suggestion-message{
-  padding:12px;
-  color:var(--muted);
-  font-size:11px;
-  line-height:1.5;
-}
-
-@media(max-width:430px){
-  .search{
-    width:min(43vw,220px);
-  }
-
-  .search-suggestions{
-    position:fixed;
-    top:60px;
-    left:8px;
-    right:8px;
-    max-height:55vh;
-  }
-}
-
-.hero{
-  position:relative;
-  height:clamp(300px, 38vw, 450px);
-  min-height:300px;
-  max-height:450px;
-  display:flex;
-  align-items:flex-end;
-  overflow:hidden;
-  background:#111;
-  border-bottom:1px solid var(--line)
-}
-
-@media(max-width:600px){
-  .hero{
-    height:340px;
-    min-height:340px;
-    max-height:340px;
-  }
-
-  .hero-body{
-    padding:14px 12px 18px;
-  }
-
-  .hero p{
-    -webkit-line-clamp:2;
-  }
-}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.hero:after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,#070a0a00 10%,#070a0a 92%),
-  linear-gradient(90deg,#070a0a 10%,#070a0a00 75%)}
-.hero-body{position:relative;z-index:1;padding:18px 14px 22px;
-  max-width:1280px;margin:0 auto;width:100%}
-.hero h1{margin:6px 0 8px;font-family:Georgia,serif;
-  font-size:clamp(28px,7vw,42px);line-height:1.05;max-width:14ch}
-.hero p{margin:0 0 14px;max-width:52ch;color:#cbd5ce;font-size:12px;
-  line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;
-  -webkit-box-orient:vertical;overflow:hidden}
-.btn{min-height:38px;padding:8px 14px;border-radius:8px;border:1px solid transparent;
-  display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  font-weight:700;font-size:12px}
-.btn-primary{background:var(--ink);color:#0a0a0a}
-.btn-ghost{background:#ffffff0d;border-color:var(--line);color:var(--ink)}
-.btn-accent{background:var(--accent);color:#111}
-.btn.saved{background:var(--accent2)!important;color:#111!important;border-color:var(--accent2)!important}
-
-.wrap{max-width:1280px;margin:0 auto;padding:12px 12px 105px}
-.section{margin:18px 0 22px}
-.sec-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:10px}
-.sec-title{margin:0;font-size:15px;font-weight:800}
-.sec-title small{color:var(--muted);font-weight:400;margin-left:6px}
-.sec-sub{color:var(--muted);font-size:11px;margin:3px 0 0}
-.rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,164px);
-  gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
-.rail::-webkit-scrollbar{display:none}
-.m-card{scroll-snap-align:start;background:var(--card);border:1px solid var(--line);
-  border-radius:10px;overflow:hidden;position:relative}
-.m-card.saved{border-color:var(--accent2)}
-.poster{position:relative;aspect-ratio:2/3;background:#1a2520}
-.poster img{width:100%;height:100%;object-fit:cover;display:block}
-.pill{position:absolute;top:6px;font-size:9px;font-weight:800;
-  padding:3px 5px;border-radius:4px;border:1px solid #ffffff1a}
-.pill-left{left:6px;background:#0a0a0a9a}
-.pill-right{right:6px;background:#ffffffde;color:#111}
-.m-card.saved .pill-left{background:var(--accent2);color:#111}
-.meta{padding:7px 8px}
-.title{margin:0;font-size:11px;font-weight:700;line-height:1.3;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
-  overflow:hidden;min-height:28px}
-.sub{margin:4px 0 0;color:var(--muted);font-size:10px}
-.overlay{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
-
-.detail-hero{position:relative;min-height:62vw;max-height:520px;overflow:hidden;background:#111}
-.detail-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.detail-hero:after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,#070a0a00 0%,#070a0a 90%)}
-.detail-body{padding:14px 12px 115px;max-width:1280px;margin:0 auto}
-.kicker{color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
-.d-title{margin:6px 0;font-size:26px;font-weight:800;font-family:Georgia,serif}
-.tagline{color:var(--muted);font-size:12px;font-style:italic;margin-bottom:8px}
-.genres{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.genres span{border:1px solid var(--line2);background:var(--card);
-  padding:4px 8px;border-radius:999px;font-size:11px;color:var(--muted)}
-.overview{color:#c7d2ca;font-size:13px;line-height:1.6;max-width:66ch}
-.d-actions{display:flex;flex-direction:column;gap:8px;margin:14px 0;max-width:360px}
-.d-actions>.btn{width:100%;min-height:42px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.row2 .btn{width:100%}
-
-#player-wrap{margin-top:18px;scroll-margin-top:72px}
-.player-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-.player-choice{min-height:38px;padding:8px 12px;border:1px solid var(--line2);
-  border-radius:8px;color:var(--ink);background:var(--card);font-size:12px}
-.player-choice[aria-pressed="true"]{background:var(--accent);
-  border-color:var(--accent);color:#111;font-weight:800}
-#player{width:100%;aspect-ratio:16/9;min-height:200px;max-height:75vh;
-  background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-#player iframe,#player video{width:100%;height:100%;min-height:200px;border:0;display:block}
-#player video{object-fit:contain}
-.player-message{padding:16px;font-size:12px;line-height:1.6;color:var(--muted)}
-.note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
-.cast-rail{display:flex;gap:10px;overflow:auto;padding-bottom:6px}
-.cast{width:84px;flex:0 0 84px;text-align:center}
-.cast img{width:84px;height:84px;border-radius:50%;object-fit:cover;
-  background:var(--card);border:1px solid var(--line)}
-.cast b{font-size:11px;display:block;margin-top:6px}
-.cast span{font-size:10px;color:var(--muted)}
-
-.season-picker{display:grid;gap:8px;margin:14px 0}
-.season-picker label{color:var(--muted);font-size:11px}
-.season-picker select{width:100%;min-height:42px;background:var(--card)}
-.episode-preview{
-  display:grid;
-  grid-template-columns:110px minmax(0,1fr);
-  align-items:start;
-  gap:12px;
-  padding:12px;
-  margin-top:12px;
-  background:var(--panel);
-  border:1px solid var(--line2);
-  border-radius:10px
-}
-.episode-preview .episode-thumb{width:110px}
-.episode-preview h4{margin:0 0 6px;font-size:13px}
-.episode-preview .btn{margin-top:10px}
-.episode-preview .note{overflow-wrap:anywhere}
-@media(max-width:430px){
-  .episode-preview{grid-template-columns:84px minmax(0,1fr);gap:9px}
-  .episode-preview .episode-thumb{width:84px}
-}
-
-.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
-  justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-  background:rgba(7,10,10,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
-.bottom button{border:0;background:transparent;color:var(--muted);font-size:10px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;
-  padding:5px 10px;border-radius:8px}
-.bottom button[aria-current]{color:var(--ink);background:#ffffff0c}
-.empty{border:1px dashed var(--line);border-radius:10px;padding:18px;
-  color:var(--muted);font-size:13px;text-align:center}
-.mode-bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.mode-btn{border:1px solid var(--line2);border-radius:999px;padding:8px 14px;
-  color:var(--muted);background:var(--card);font-size:11px}
-.mode-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:800}
-
-@media(min-width:800px){
-  .hero-body{padding:28px 24px}
-  .wrap{padding:14px 24px 110px}
-  .rail{grid-auto-columns:minmax(160px,190px)}
-  .detail-body{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:24px}
-  .detail-body>div{min-width:0}
-  .d-title{font-size:34px}
-}
-@media(max-width:430px){
-  .logo{font-size:11px;gap:5px}
-  .logo i{width:24px;height:24px}
-  .icon-btn{padding:0 7px}
-  .bottom button{padding:5px 7px}
-  .episode{grid-template-columns:76px minmax(0,1fr);gap:8px}
-  .episode-thumb{width:76px}
-}
-
-
-/* ---------- Football fixtures layout ---------- */
-#football-page .section:first-child { margin-top: 22px; }
-#football-page h1 { margin-bottom: 6px; }
-#football-status { margin-top: 10px; }
-#football-fixtures {
-  display: grid;
-  gap: 22px;
-}
-.football-league-group {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line2);
-  border-radius: 14px;
-  background: linear-gradient(145deg, #121a16, #0d1210);
-  box-shadow: 0 10px 28px #0003;
-}
-.football-league-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.football-league-name {
-  margin: 0;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 1.4;
-}
-.football-league-country {
-  display: block;
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 500;
-}
-.football-league-count {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-size: 10px;
-}
-.football-match-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.football-match-card {
-  display: block;
-  min-width: 0;
-  padding: 13px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: #18211c;
-  color: var(--ink);
-  text-align: left;
-  transition: border-color .18s ease, transform .18s ease, background .18s ease;
-}
-.football-match-card:hover,
-.football-match-card:focus-visible {
-  border-color: #ffb08d88;
-  background: #1c2922;
-  outline: none;
-}
-.football-match-card:focus-visible {
-  box-shadow: 0 0 0 2px #ffb08d55;
-}
-.football-match-topline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 18px;
-  margin-bottom: 12px;
-}
-.football-match-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-.football-match-status.is-live {
-  color: #ff8b78;
-}
-.football-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #ff695d;
-  box-shadow: 0 0 0 3px #ff695d20;
-}
-.football-match-teams {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-}
-.football-team {
-  min-width: 0;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.football-team-away { text-align: right; }
-.football-match-score {
-  min-width: 54px;
-  padding: 7px 8px;
-  border: 1px solid var(--line2);
-  border-radius: 8px;
-  background: #0b100d;
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 900;
-  text-align: center;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.football-match-card.is-live .football-match-score {
-  border-color: #ed765f88;
-  color: #ffb08d;
-}
-.football-match-meta {
-  margin-top: 12px;
-  color: #c1ccc4;
-  font-size: 10px;
-  line-height: 1.5;
-}
-.football-match-venue {
-  margin-top: 3px;
-  color: var(--muted);
-  font-size: 9px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-.football-match-open {
-  display: block;
-  margin-top: 10px;
-  color: var(--accent);
-  font-size: 9px;
-  font-weight: 800;
-}
-@media(max-width:700px) {
-  .football-match-list { grid-template-columns: 1fr; }
-}
-@media(max-width:380px) {
-  .football-league-group { padding: 10px; }
-  .football-match-card { padding: 11px; }
-  .football-match-teams { gap: 5px; }
-  .football-match-score { min-width: 48px; padding: 6px 5px; font-size: 13px; }
-  .football-team { font-size: 10px; }
-}
-
-/* AcumenFx Account Pages */
-
-#signin-page,
-#signup-page,
-#verify-page,
-#forgot-page,
-#reset-page,
-#profile-page {
-  padding: 30px 18px 100px;
-  color: var(--ink);
-}
-
-#signin-page h2,
-#signup-page h2,
-#verify-page h2,
-#forgot-page h2,
-#reset-page h2,
-#profile-page h2 {
-  font-size: 24px;
-  margin-bottom: 10px;
-}
-
-#signin-page p,
-#signup-page p,
-#verify-page p,
-#forgot-page p,
-#reset-page p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-#signin-page form,
-#signup-page form,
-#verify-page form,
-#forgot-page form,
-#reset-page form {
-  max-width: 420px;
-  margin: 25px auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-#signin-page label,
-#signup-page label,
-#verify-page label,
-#forgot-page label,
-#reset-page label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-#signin-page input,
-#signup-page input,
-#verify-page input,
-#forgot-page input,
-#reset-page input {
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #ffffff08;
-  color: var(--ink);
-  outline: none;
-}
-
-#signin-page input:focus,
-#signup-page input:focus,
-#verify-page input:focus,
-#forgot-page input:focus,
-#reset-page input:focus {
-  border-color: var(--accent);
-}
-
-#signin-page form .btn,
-#signup-page form .btn,
-#verify-page form .btn,
-#forgot-page form .btn,
-#reset-page form .btn {
-  width: 100%;
-  min-height: 44px;
-}
-
-.profile-card {
-  max-width: 420px;
-  margin: 25px auto;
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: #ffffff08;
-}
-
-.profile-avatar {
-  width: 65px;
-  height: 65px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--accent);
-  color: #111;
-  font-size: 26px;
-  font-weight: 800;
-  margin-bottom: 15px;
-}
-
-.profile-details {
-  margin: 20px 0;
-  line-height: 1.8;
-  font-size: 13px;
-}
-
-.profile-card button {
-  margin: 5px 5px 5px 0;
-}
-
-
-/* Account access gate: hide browsing controls until a session is verified. */
-body:not(.authenticated) .search,
-body:not(.authenticated) #btn-mylist,
-body:not(.authenticated) [data-nav="home"],
-body:not(.authenticated) [data-nav="movies"],
-body:not(.authenticated) [data-nav="tv"],
-body:not(.authenticated) [data-nav="mylist"],
-body:not(.authenticated) [data-nav="football"] {
-  display: none !important;
-}
-
-
-body:not(.authenticated) main > section:not(#signin-page):not(#signup-page):not(#verify-page):not(#forgot-page):not(#reset-page) {
-  display: none !important;
-}
-
-</style>
-</head>
-
-<body>
-<header class="hdr">
-  <a class="logo" href="#" id="go-home"><i>A</i> ACUMENFX</a>
- <div class="search">
-  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.7"/>
-    <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
-  </svg>
-
-  <input
-    id="q"
-    type="search"
-    placeholder="Search movies or TV"
-    aria-label="Search movies or TV series"
-    aria-autocomplete="list"
-    aria-controls="search-suggestions"
-    autocomplete="off"
-  >
-
-  <div id="search-suggestions" class="search-suggestions" hidden></div>
-</div>
-  <button class="icon-btn" id="btn-mylist" type="button" aria-label="Open My List">
-    ♡ <span id="list-count">0</span>
-  </button>
-</header>
-
-<main>
-<section id="hero" class="hero">
-  <img id="hero-img" alt="">
-  <div class="hero-body">
-    <div style="font-size:10px;color:var(--muted)">
-      <b id="hero-year" style="border:1px solid #ffffff18;padding:2px 6px;border-radius:4px;color:var(--ink)">2026</b>
-      <span id="hero-rate">★ 6.6</span> <span id="hero-kind">FEATURED FILM</span>
-    </div>
-    <h1 id="hero-title">Loading…</h1>
-    <p id="hero-overview">Connecting…</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button id="hero-play" class="btn btn-primary" type="button">▶ View Details</button>
-      <button id="hero-details" class="btn btn-ghost" type="button">ⓘ Details</button>
-      <button id="hero-save" class="btn btn-ghost" type="button">♡ Add to My List</button>
-    </div>
-  </div>
-</section>
-
-<div class="wrap" id="catalog-wrap">
-  <div class="mode-bar" aria-label="Browse media">
-    <button class="mode-btn" data-mode="all" aria-pressed="true" type="button">Discover</button>
-    <button class="mode-btn" data-mode="movie" aria-pressed="false" type="button">Movies</button>
-    <button class="mode-btn" data-mode="tv" aria-pressed="false" type="button">TV Series</button>
-  </div>
-
-  <section id="sec-continue" class="section" hidden>
-    <div class="sec-head"><div>
-      <h2 class="sec-title">Continue Watching</h2>
-      <p class="sec-sub">Recently opened titles on this device</p>
-    </div><button class="mode-btn" id="clear-history" type="button">Clear</button></div>
-    <div id="rail-continue" class="rail"></div>
-  </section>
-
-  <section class="section" id="section-trending">
-    <div class="sec-head"><div><h2 class="sec-title" id="title-trending">Trending Now</h2>
-      <p class="sec-sub">Discover something to watch</p></div></div>
-    <div id="rail-trending" class="rail"></div>
-  </section>
-  <section class="section" id="section-popular">
-    <div class="sec-head"><div><h2 class="sec-title" id="title-popular">Popular Movies</h2>
-      <p class="sec-sub">Popular picks</p></div></div>
-    <div id="rail-popular" class="rail"></div>
-  </section>
-  <section class="section" id="section-action">
-    <div class="sec-head"><div><h2 class="sec-title">Action & Adventure</h2></div></div>
-    <div id="rail-action" class="rail"></div>
-  </section>
-  <section class="section" id="section-thriller">
-    <div class="sec-head"><div><h2 class="sec-title">Thrillers & Crime</h2></div></div>
-    <div id="rail-thriller" class="rail"></div>
-  </section>
-  <section class="section" id="section-comedy">
-    <div class="sec-head"><div><h2 class="sec-title">Comedy</h2></div></div>
-    <div id="rail-comedy" class="rail"></div>
-  </section>
-  <section class="section" id="section-scifi">
-    <div class="sec-head"><div><h2 class="sec-title">Sci-Fi & Fantasy</h2></div></div>
-    <div id="rail-scifi" class="rail"></div>
-  </section>
-
-  <div style="text-align:center;margin:22px 0">
-    <button id="load-more" class="btn btn-ghost" type="button" hidden>Load more</button>
-    <p id="status" role="status" style="color:var(--muted);font-size:12px;margin-top:10px">Loading…</p>
-  </div>
-</div>
-
-<section id="detail-page" hidden>
-  <div class="detail-hero"><img id="d-backdrop" alt=""></div>
-  <div class="detail-body">
-    <div>
-      <div class="kicker">
-        <span id="d-kind">MOVIE</span> • <span id="d-year">Year unknown</span> •
-        <span id="d-runtime">Runtime unavailable</span> • <span id="d-rating">★ 0.0</span>
-      </div>
-      <h1 id="d-title" class="d-title">Title</h1>
-      <div id="d-tagline" class="tagline"></div>
-      <div id="d-genres" class="genres"></div>
-      <p id="d-overview" class="overview"></p>
-
-      <div class="d-actions">
-        <button id="d-watch" class="btn btn-primary" type="button">▶ Watch Movie</button>
-        <div class="row2">
-          <button id="d-save" class="btn btn-ghost" type="button">♡ Add to My List</button>
-          <button id="d-trailer" class="btn btn-ghost" type="button">◫ Trailer</button>
-        </div>
-        <button id="d-share" class="btn btn-ghost" type="button">↗ Share</button>
-        <button id="close-player" class="btn btn-ghost" type="button" hidden>Close player</button>
-      </div>
-
-     <section id="seasons-section" hidden>
-  <h3 style="font-size:15px;margin:20px 0 8px">Seasons & Episodes</h3>
-  <p class="note">Choose a season and episode. Press Play Episode when you're ready to watch.</p>
-
-  <div class="season-picker">
-    <label for="season-select">Season</label>
-    <select id="season-select" class="player-choice">
-      <option value="">Select a season</option>
-    </select>
-
-    <label for="episode-select">Episode</label>
-    <select id="episode-select" class="player-choice" disabled>
-      <option value="">Select an episode</option>
-    </select>
-  </div>
-
-  <div id="episode-details" class="episode-preview" hidden>
-    <img id="selected-episode-image" class="episode-thumb" alt="">
-    <div>
-      <h4 id="selected-episode-title"></h4>
-      <p id="selected-episode-meta" class="episode-meta"></p>
-      <p id="selected-episode-overview" class="note"></p>
-      <button id="play-selected-episode" class="btn btn-primary" type="button">
-        ▶ Play Episode
-      </button>
-    </div>
-  </div>
-
-  <p id="episode-status" class="note" role="status" aria-live="polite"></p>
-</section>
-
-      <div id="player-wrap" hidden>
-        <h3 id="player-title" style="font-size:14px;margin:0 0 8px">Player</h3>
-        <div class="player-toolbar" aria-label="Video player options">
-          <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">VidSrc</button>
-          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false" disabled>Incoming soon </button>
-          <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
-        </div>
-        <div id="player"></div>
-        <p id="player-note" class="note"></p>
-      </div>
-    </div>
-
-    <div>
-      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
-        <h3 style="margin:0;font-size:15px">Cast & Characters
-          <small id="cast-count" style="color:var(--muted);font-weight:400">Cast information</small>
-        </h3>
-      </div>
-      <div id="cast-rail" class="cast-rail"></div>
-      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
-        <h3 style="margin:0;font-size:15px">More Like This</h3>
-      </div>
-      <div id="more-rail" class="rail"></div>
-    </div>
-  </div>
-
-</section>
-
-<!-- Football Matches page -->
-<section id="football-page" hidden>
-  <div class="wrap">
-    <div class="section">
-      <h1 style="font-family:Georgia,serif;font-size:30px">
-        Football Matches
-      </h1>
-      <p class="note">
-        Browse upcoming fixtures, live scores, and completed matches.
-      </p>
-      <p id="football-status" class="note" role="status" aria-live="polite">
-        Select a filter to view football matches.
-      </p>
-    </div>
-
-    <div class="mode-bar" aria-label="Football match filters">
-      <button class="mode-btn football-filter"
-        data-football-filter="all" aria-pressed="true" type="button">
-        All Matches
-      </button>
-      <button class="mode-btn football-filter"
-        data-football-filter="live" aria-pressed="false" type="button">
-        Live
-      </button>
-      <button class="mode-btn football-filter"
-        data-football-filter="upcoming" aria-pressed="false" type="button">
-        Upcoming
-      </button>
-      <button class="mode-btn football-filter"
-        data-football-filter="finished" aria-pressed="false" type="button">
-        Finished
-      </button>
-    </div>
-
-    <div id="football-fixtures" class="section">
-      <div class="empty">
-        Football fixtures will appear here once the data service is connected.
-      </div>
-    </div>
-
-    <section id="football-match-detail" class="section" hidden>
-      <button id="football-match-back" class="btn btn-ghost" type="button">
-        ← Back to matches
-      </button>
-
-      <h2 id="football-match-title" class="sec-title"
-        style="margin-top:20px">Match details</h2>
-
-      <p id="football-match-meta" class="note"></p>
-
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;
-        align-items:center;gap:12px;text-align:center;margin:24px 0">
-        <strong id="football-home-team">Home team</strong>
-        <span id="football-match-score"
-          style="font-size:24px;font-weight:900">- : -</span>
-        <strong id="football-away-team">Away team</strong>
-      </div>
-
-      <p id="football-match-venue" class="note"></p>
-      <p id="football-match-detail-status" class="note"></p>
-      <div id="embed-sportex-player-wrap" hidden style="margin:16px 0;">
-  <iframe
-    id="embed-sportex-player"
-    title="Football live stream"
-    allow="autoplay; fullscreen; picture-in-picture"
-    allowfullscreen
-    style="width:100%; aspect-ratio:16/9; border:0; border-radius:12px;">
-  </iframe>
-</div>
-      <div id="football-watch-links" class="mode-bar"></div>
-    </section>
-  </div>
-</section>
-<section id="signin-page" class="wrap" hidden>
-  <h2>Welcome Back</h2>
-  <p>Sign in to your personal AcumenFx account.</p>
-
-  <form id="signin-form">
-    <label for="signin-identity">Username or Email</label>
-    <input id="signin-identity" name="identity"
-      type="text" placeholder="Username or email" required>
-
-    <label for="signin-password">Password</label>
-    <input id="signin-password" name="password"
-      type="password" placeholder="Your password" required>
-
-    <button class="btn btn-primary" type="submit">
-      Sign In
-    </button>
-
-    <p>
-      <button type="button" id="forgot-password-link">
-        Forgot Password?
-      </button>
-    </p>
-  </form>
-</section>
-
-<section id="signup-page" class="wrap" hidden>
-  <h2>Create Account</h2>
-  <p>Create your personal AcumenFx account.</p>
-
-  <form id="signup-form">
-    <label for="signup-username">Username</label>
-    <input id="signup-username" name="username"
-      type="text" placeholder="Choose a username" required>
-
-    <label for="signup-email">Email Address</label>
-    <input id="signup-email" name="email"
-      type="email" placeholder="Enter your email" required>
-
-    <label for="signup-password">Password</label>
-    <input id="signup-password" name="password"
-      type="password" placeholder="Create a password"
-      minlength="8" required>
-
-    <button class="btn btn-primary" type="submit">
-      Create Account
-    </button>
-  </form>
-</section>
-
-<section id="verify-page" class="wrap" hidden>
-  <h2>Verify Your Email</h2>
-  <p>Enter the six-digit verification code sent to your email address.</p>
-
-  <form id="verify-form">
-    <label for="verify-email">Email Address</label>
-    <input id="verify-email" type="email"
-      placeholder="Your email address" required>
-
-    <label for="verify-code">Verification Code</label>
-    <input id="verify-code" type="text"
-      inputmode="numeric" maxlength="6"
-      placeholder="000000" required>
-
-    <button class="btn btn-primary" type="submit">
-      Verify Email
-    </button>
-
-    <button class="btn btn-ghost" id="resend-code"
-      type="button">
-      Resend Code
-    </button>
-  </form>
-</section>
-
-<section id="forgot-page" class="wrap" hidden>
-  <h2>Forgot Your Password?</h2>
-  <p>Enter your registered email address and we'll send you a reset code.</p>
-
-  <form id="forgot-form">
-    <label for="forgot-email">Email Address</label>
-    <input id="forgot-email" type="email"
-      placeholder="Enter your registered email" required>
-
-    <button class="btn btn-primary" type="submit">
-      Send Reset Code
-    </button>
-  </form>
-</section>
-
-<section id="reset-page" class="wrap" hidden>
-  <h2>Create a New Password</h2>
-  <p>Enter the reset code sent to your email and choose a new password.</p>
-
-  <form id="reset-form">
-    <label for="reset-email">Email Address</label>
-    <input id="reset-email" type="email"
-      placeholder="Your email address" required>
-
-    <label for="reset-code">Reset Code</label>
-    <input id="reset-code" type="text"
-      inputmode="numeric" maxlength="6"
-      placeholder="000000" required>
-
-    <label for="new-password">New Password</label>
-    <input id="new-password" type="password"
-      minlength="8" placeholder="New password" required>
-
-    <button class="btn btn-primary" type="submit">
-      Reset Password
-    </button>
-  </form>
-</section>
-
-<section id="profile-page" class="wrap" hidden>
-  <h2>My Profile</h2>
-
-  <div class="profile-card">
-    <div class="profile-avatar">A</div>
-
-    <h3 id="profile-username">Username</h3>
-    <p id="profile-email">Email address</p>
-
-    <div class="profile-details">
-      <p>Account status: <span id="profile-status">Loading...</span></p>
-      <p>Member since: <span id="profile-joined">Loading...</span></p>
-    </div>
-
-    <button class="btn btn-ghost" id="edit-profile" type="button">
-      Edit Profile
-    </button>
-
-    <button class="btn btn-primary" id="logout-button" type="button">
-      Sign Out
-    </button>
-  </div>
-</section>
-
-</main>
-
-<nav class="bottom" aria-label="Main navigation">
-
-  <button data-nav="home" aria-current="page" type="button">⌂<span>Home</span></button>
-  <button data-nav="movies" type="button">◫<span>Movies</span></button>
-  <button data-nav="tv" type="button">▭<span>TV</span></button>
-  <button data-nav="mylist" type="button">♡<span>My List</span></button>
-  <button data-nav="football" type="button">⚽<span>Football Matches</span></button>
-  <button data-nav="signin" type="button">♙<span>Sign In</span></button>
-<button data-nav="signup" type="button">＋<span>Create Account</span></button>
-</nav>
-
-<script>
 "use strict";
 
 /*
@@ -1015,8 +18,6 @@ body:not(.authenticated) main > section:not(#signin-page):not(#signup-page):not(
 
 const apiBase = "https://acumenfx-tmdb.devineacumen.workers.dev";
 const imageBase = "https://image.tmdb.org/t/p";
-const WL = "acumenfx-tmdb-watchlist";
-const HIST = "acumenfx-history";
 
 const PLAYER_CONFIG = {
   vidsrc: {
@@ -1034,8 +35,10 @@ const PLAYER_CONFIG = {
 
 const $ = selector => document.querySelector(selector);
 
-let saved = readSaved();
-let historyList = readHistory();
+let saved = new Map();
+let historyList = [];
+let librarySaveQueue = Promise.resolve();
+let librarySaveFailed = false;
 let currentDetail = null;
 let currentType = "movie";
 let browseMode = "all";
@@ -1049,7 +52,6 @@ let currentHero = null;
 let allMovies = [];
 let allTV = [];
 let searchActive = false;
-var acumenFxAuthenticated = false;
 const seasonCache = new Map();
 
 const hero = {
@@ -1066,28 +68,55 @@ const hero = {
 
 /* ---------- Local storage ---------- */
 
-function readSaved() {
+function readSaved(list = []) {
   try {
-    const list = JSON.parse(localStorage.getItem(WL) || "[]");
+    if (!Array.isArray(list)) return new Map();
     return new Map(list.filter(x => x && x.id)
       .map(x => [`${x.media_type || "movie"}:${Number(x.id)}`, x]));
   } catch { return new Map(); }
 }
-function readHistory() {
+function readHistory(list = []) {
   try {
-    const list = JSON.parse(localStorage.getItem(HIST) || "[]");
     return Array.isArray(list) ? list : [];
   } catch { return []; }
 }
+function setLibrarySaveStatus(failed) {
+  librarySaveFailed = failed;
+  const status = $("#library-save-status");
+  if (status) status.hidden = !failed;
+}
+function queueLibrarySave() {
+  const token = localStorage.getItem("acumenfx_session");
+  if (!token) return;
+
+  const snapshot = {
+    watchlist: [...saved.values()],
+    history: historyList.slice(0, 30)
+  };
+
+  const save = librarySaveQueue
+    .catch(() => {})
+    .then(() => accountRequest("/api/library", snapshot, token));
+  librarySaveQueue = save;
+  save.then(() => {
+    setLibrarySaveStatus(false);
+  }).catch(error => {
+    console.error("Saved library could not be updated:", error);
+    setLibrarySaveStatus(true);
+  });
+}
 function persistSaved() {
-  try { localStorage.setItem(WL, JSON.stringify([...saved.values()])); }
-  catch (e) { console.warn("Could not save My List", e); }
+  queueLibrarySave();
   updateCounts();
 }
 function persistHistory() {
-  try { localStorage.setItem(HIST, JSON.stringify(historyList.slice(0, 30))); }
-  catch (e) { console.warn("Could not save history", e); }
+  queueLibrarySave();
 }
+
+$("#library-save-retry")?.addEventListener("click", () => {
+  setLibrarySaveStatus(false);
+  queueLibrarySave();
+});
 function updateCounts() {
   $("#list-count").textContent = saved.size;
 }
@@ -1129,30 +158,8 @@ function normalizeItem(item, type) {
 /* ---------- API helpers ---------- */
 
 async function requestJson(url) {
-  const token = localStorage.getItem("acumenfx_session");
-  if (!token) {
-    openAccountPage("signin");
-    throw new Error("Please sign in to access this content.");
-  }
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      Authorization: `Bearer ${token}`
-    },
-    cache: "no-store"
-  });
+  const response = await fetch(url);
   const data = await response.json().catch(() => ({}));
-
-  if (response.status === 401) {
-    localStorage.removeItem("acumenfx_session");
-    acumenFxAuthenticated = false;
-    document.body.classList.remove("authenticated");
-    openAccountPage("signin");
-    throw new Error("Your session has expired. Please sign in again.");
-  }
-
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);
   }
@@ -1190,38 +197,103 @@ async function apiTVSeason(id, seasonNumber) {
 }
 
 async function getMoviePopular(page = 1) {
+  try {
+    const local = new URL("/api/movies", location.origin);
+    local.searchParams.set("page", String(page));
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiMoviePopular(page);
 }
 async function getTVPopular(page = 1) {
+  try {
+    const local = new URL("/api/tv", location.origin);
+    local.searchParams.set("page", String(page));
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiTVPopular(page);
 }
 async function searchMovieAPI(query) {
+  try {
+    const local = new URL("/api/movies", location.origin);
+    local.searchParams.set("q", query);
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiMovieSearch(query);
 }
 async function searchTVAPI(query) {
+  try {
+    const local = new URL("/api/tv", location.origin);
+    local.searchParams.set("q", query);
+    const data = await requestJson(local.toString());
+    if (Array.isArray(data.results)) return data;
+  } catch {}
   return apiTVSearch(query);
 }
 async function getMovieDetails(id) {
+  try {
+    const local = await requestJson(`/api/movies/${Number(id)}`);
+    if (local?.id) return local;
+  } catch {}
   return apiMovieDetails(id);
 }
 async function getTVDetails(id) {
+  try {
+    const local = await requestJson(`/api/tv/${Number(id)}`);
+    if (local?.id) return local;
+  } catch {}
   return apiTVDetails(id);
 }
+
 async function getTVSeason(id, seasonNumber) {
   const key = `${id}:${seasonNumber}`;
-  if (seasonCache.has(key)) return seasonCache.get(key);
-  const data = await apiTVSeason(id, seasonNumber);
-  const hasEpisodes = Array.isArray(data) ||
-    Array.isArray(data?.episodes) ||
-    Array.isArray(data?.season?.episodes) ||
-    Array.isArray(data?.data?.episodes) ||
-    Array.isArray(data?.results);
-  if (!hasEpisodes) {
-    throw new Error("The TV season API did not return a readable episodes list.");
+
+  if (seasonCache.has(key)) {
+    return seasonCache.get(key);
   }
+
+  function hasEpisodes(data) {
+    return (
+      Array.isArray(data) ||
+      Array.isArray(data?.episodes) ||
+      Array.isArray(data?.season?.episodes) ||
+      Array.isArray(data?.data?.episodes) ||
+      Array.isArray(data?.results)
+    );
+  }
+
+  let data = null;
+
+  // Try the local API first.
+  try {
+    data = await requestJson(
+      `/api/tv/${Number(id)}/season/${Number(seasonNumber)}`
+    );
+  } catch (error) {
+    console.warn("Local TV season request failed:", error.message);
+  }
+
+  // If the local API returned no readable episodes,
+  // try the Cloudflare Worker instead.
+  if (!hasEpisodes(data)) {
+    data = await apiTVSeason(id, seasonNumber);
+  }
+
+  // Do not cache an empty or invalid response.
+  if (!hasEpisodes(data)) {
+    throw new Error(
+      "The TV season API did not return a readable episodes list."
+    );
+  }
+
   seasonCache.set(key, data);
   return data;
 }
+
+
+/* ---------- Cards and rails ---------- */
 
 function card(item) {
   const type = itemType(item);
@@ -1364,7 +436,6 @@ function setBrowseMode(mode) {
 }
 
 async function loadCatalog(append = false) {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const modes = browseMode === "all" ? ["movie", "tv"] : [browseMode];
   const page = append ? currentPage + 1 : 1;
 
@@ -1437,6 +508,7 @@ async function loadCatalog(append = false) {
     }
 
     renderCategories(displayItems);
+    renderMemberSuggestions(displayItems);
 
     if (!append && displayItems.length) {
       renderHero(displayItems[0]);
@@ -1461,8 +533,16 @@ async function loadCatalog(append = false) {
     $("#load-more").disabled = false;
   }
 }
+
+function renderMemberSuggestions(items) {
+  const rail = document.getElementById("member-home-suggestions");
+  if (!rail) return;
+
+  rail.replaceChildren();
+  items.slice(0, 6).forEach(item => rail.append(card(item)));
+}
+
 async function runSearch(query) {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const mode = browseMode;
   $("#status").textContent = "Searching…";
   $("#load-more").hidden = true;
@@ -1533,7 +613,6 @@ $("#episode-status").textContent = "";
   $("#d-watch").hidden = type === "tv";
 }
 async function openDetail(id, type = "movie") {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const mediaType = type === "tv" ? "tv" : "movie";
   const mediaId = Number(id);
   if (!Number.isFinite(mediaId) || mediaId <= 0) return;
@@ -1864,6 +943,41 @@ function makeEpisodeCard(series, season, episode) {
 
 /* ---------- Playback ---------- */
 
+async function requireVerifiedPlaybackAccount() {
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    openPlayerMessage(
+      "Sign in to your verified AcumenFx account before playback."
+    );
+    return false;
+  }
+
+  try {
+    const result = await accountRequest("/api/me", null, token);
+    const user = result.user;
+
+    if (!user || user.email_verified !== true) {
+      openPlayerMessage(
+        "Your email address is not verified. Verify your email before playback."
+      );
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    if (error.status === 401) {
+      localStorage.removeItem("acumenfx_session");
+    }
+    openPlayerMessage(
+      error.status === 401
+        ? "Could not verify your account. Sign in again before playback."
+        : "Account verification is temporarily unavailable. Please try again."
+    );
+    return false;
+  }
+}
+
 function showPlayerMessage(message) {
   const element = document.createElement("p");
   element.className = "player-message";
@@ -1881,7 +995,9 @@ function setPlayerButtons() {
   $("#player-vidsrc").setAttribute("aria-pressed",String(activePlayer === "vidsrc"));
   $("#player-embed-su").setAttribute("aria-pressed",String(activePlayer === "embedSu"));
 }
-function startMoviePlayback(id, providerKey = activePlayer) {
+async function startMoviePlayback(id, providerKey = activePlayer) {
+  if (!await requireVerifiedPlaybackAccount()) return;
+
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.movieUrl !== "function" || !provider.movieUrl(id)) {
     openPlayerMessage("This movie player is not configured.");
@@ -1890,7 +1006,16 @@ function startMoviePlayback(id, providerKey = activePlayer) {
   mountPlayer(provider.movieUrl(id, providerKey), provider.name,
     `${itemName(currentDetail || {})} · Movie`, {type:"movie",id});
 }
-function startTVPlayback(id, season, episode, seriesTitle, episodeTitle, providerKey = activePlayer) {
+async function startTVPlayback(
+  id,
+  season,
+  episode,
+  seriesTitle,
+  episodeTitle,
+  providerKey = activePlayer
+) {
+  if (!await requireVerifiedPlaybackAccount()) return;
+
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.tvUrl !== "function" || !provider.tvUrl(id,season,episode)) {
     openPlayerMessage("This TV player is not configured.");
@@ -1930,15 +1055,15 @@ function mountPlayer(url, providerName, title, playback) {
 
   $("#player-wrap").scrollIntoView({behavior:"smooth",block:"start"});
 }
-function replayCurrent(providerKey) {
+async function replayCurrent(providerKey) {
   if (!currentPlayback) return;
   activePlayer = providerKey;
   const p = currentPlayback;
   if (p.type === "tv") {
-    startTVPlayback(p.id,p.season,p.episode,
+    await startTVPlayback(p.id,p.season,p.episode,
       itemName(currentDetail || {}),`Episode ${p.episode}`,providerKey);
   } else {
-    startMoviePlayback(p.id,providerKey);
+    await startMoviePlayback(p.id,providerKey);
   }
 }
 $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
@@ -1959,6 +1084,11 @@ $("#player-fullscreen").addEventListener("click", async () => {
 /* ---------- Watchlist and history ---------- */
 
 function toggleSave(id, type = currentType) {
+  if (!localStorage.getItem("acumenfx_session")) {
+    openAccountPage("signin");
+    return;
+  }
+
   const key = mediaKey(type,id);
   const item = (type === "tv" ? allTV : allMovies)
     .find(entry => Number(entry.id) === Number(id)) ||
@@ -1992,6 +1122,8 @@ function updateDetailSave(id,type) {
   button.className = exists ? "btn btn-accent saved" : "btn btn-ghost";
 }
 function addToHistory(item) {
+  if (!localStorage.getItem("acumenfx_session")) return;
+
   const entry = {
     ...item,
     media_type: itemType(item),
@@ -2007,8 +1139,7 @@ function addToHistory(item) {
   renderContinue();
 }
 function showMyList() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
-  goHome();
+  goHome(false);
   $("#hero").hidden = true;
   showCatalogSections(true);
   const items = [...saved.values()];
@@ -2039,17 +1170,21 @@ async function shareCurrent(title, overview, id, type) {
 
 /* ---------- Navigation ---------- */
 
-function goHome() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
+function goHome(showDashboard = true) {
   requestVersion++;
   stopPlayer();
   currentDetail = null;
-  const accountIds = new Set(["signin-page", "signup-page", "verify-page", "forgot-page", "reset-page", "profile-page"]);
-  Array.from(document.querySelector("main").children).forEach(section => {
-    if (accountIds.has(section.id)) section.hidden = true;
-    else if (section.id !== "detail-page" && section.id !== "seasons-section" && section.id !== "football-match-detail") section.hidden = false;
-  });
+  const main = document.querySelector("main");
+  const homeSections = new Set(["member-home-page", "hero", "catalog-wrap"]);
+
+  if (main) {
+    Array.from(main.children).forEach(section => {
+      section.hidden = !homeSections.has(section.id);
+    });
+  }
+
   $("#detail-page").hidden = true;
+  $("#member-home-page").hidden = !showDashboard;
   $("#catalog-wrap").hidden = false;
   $("#hero").hidden = false;
   const url = new URL(location.href);
@@ -2079,44 +1214,39 @@ document.querySelectorAll("[data-mode]").forEach(button => {
 document.addEventListener("click", event => {
   const nav = event.target.closest("[data-nav]");
   if (nav) {
-    const requestedNav = nav.dataset.nav;
-    if (!acumenFxAuthenticated && !["signin", "signup"].includes(requestedNav)) {
-      activateNav("signin");
-      openAccountPage("signin");
-      return;
-    }
-    activateNav(requestedNav);
-    switch (requestedNav) {
+    activateNav(nav.dataset.nav);
+    switch (nav.dataset.nav) {
       case "home":
         setBrowseMode("all"); goHome(); loadCatalog(false); break;
       case "movies":
-        setBrowseMode("movie"); goHome(); loadCatalog(false); break;
+        setBrowseMode("movie"); goHome(false); loadCatalog(false); break;
       case "tv":
-        setBrowseMode("tv"); goHome(); loadCatalog(false); break;
+        setBrowseMode("tv"); goHome(false); loadCatalog(false); break;
       case "mylist":
         showMyList(); break;
       case "football":
-  openFootballPage();
-  break;
-  case "signin":
-  openAccountPage("signin");
-  break;
-case "signup":
-  openAccountPage("signup");
-  break;
+        openFootballPage();
+        break;
+      case "profile":
+        openProfilePage();
+        break;
+      case "signin":
+        openAccountPage("signin");
+        break;
+      case "signup":
+        openAccountPage("signup");
+        break;
     }
     return;
   }
   if (event.target.closest("#go-home")) {
     event.preventDefault();
-    if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
     activateNav("home");
     setBrowseMode("all");
     goHome();
     loadCatalog(false);
   }
   if (event.target.closest("#btn-mylist")) {
-    if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
     activateNav("mylist");
     showMyList();
   }
@@ -2338,6 +1468,7 @@ window.addEventListener("popstate", () => {
   const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
   if (id) openDetail(id,type);
   else {
+    activateNav("home");
     goHome();
     loadCatalog(false);
   }
@@ -2347,6 +1478,12 @@ window.addEventListener("popstate", () => {
 
 updateCounts();
 setBrowseMode("all");
+loadCatalog(false);
+
+const initialUrl = new URL(location.href);
+const initialId = initialUrl.searchParams.get("watch");
+const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
+if (initialId) openDetail(initialId,initialType);
 
 function openAccountPage(page) {
   const main = document.querySelector("main");
@@ -2362,12 +1499,13 @@ function openAccountPage(page) {
   });
 
   accountPage.hidden = false;
+  activateNav(page === "profile" ? "profile" :
+    page === "signup" ? "signup" : "signin");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 let footballInitialized = false;
 
   function openFootballPage() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const main = document.querySelector("main");
   const footballPage = document.getElementById("football-page");
 
@@ -2398,8 +1536,14 @@ let footballFilter = "all";
 function getFootballMatchStatus(match) {
   const now = Date.now();
 
-  const kickoff = new Date(match.kickoff.replace(" ", "T") + "+07:00").getTime();
-  const endTime = new Date(match.endTime.replace(" ", "T") + "+07:00").getTime();
+  if (!match?.kickoff || !match?.endTime) return "unknown";
+
+  const kickoff = new Date(
+    String(match.kickoff).replace(" ", "T") + "+07:00"
+  ).getTime();
+  const endTime = new Date(
+    String(match.endTime).replace(" ", "T") + "+07:00"
+  ).getTime();
 
   if (!Number.isFinite(kickoff) || !Number.isFinite(endTime)) {
     return "unknown";
@@ -2411,21 +1555,27 @@ function getFootballMatchStatus(match) {
   return "live";
 }
 async function loadFootballMatches() {
-  if (!acumenFxAuthenticated) { openAccountPage("signin"); return; }
   const status = document.getElementById("football-status");
   const fixtures = document.getElementById("football-fixtures");
 
   if (!status || !fixtures) return;
 
   status.textContent = "Loading football matches...";
+  const retryButton = document.getElementById("football-retry");
+  if (retryButton) retryButton.hidden = true;
   fixtures.innerHTML = '<div class="empty">Loading matches...</div>';
 
   try {
     
-        const data = await requestJson(workerUrl("/api/football/streams"));
+        const response = await fetch("https://api.esportex.site/api/streams");
 
-    /* Football data is proxied by the authenticated Cloudflare Worker. */
-    const matches = data.football || [];
+    if (!response.ok) {
+      throw new Error("Could not load football streams. Please try again.");
+    }
+
+    const data = await response.json();
+
+        const matches = data.football || [];
     window.footballMatches = matches;
 
     if (!matches.length) {
@@ -2444,27 +1594,44 @@ const filteredMatches = matches.filter((match) => {
 fixtures.innerHTML = filteredMatches.map((match) => {
   const title = escapeFootballText(match.tag || "Football stream");
   const league = escapeFootballText(match.league || "Football");
+  const poster = escapeFootballText(match.poster || "");
   const kickoff = escapeFootballText(
     match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff time unavailable"
   );
 
   const servers = Array.isArray(match.iframes) ? match.iframes : [];
+  const matchIndex = matches.indexOf(match);
 
   const watchLinks = servers.length
     ? servers.map((server) => `
-        <a
+        <button
           class="football-match-open"
-          href="${escapeFootballText(server.url || "")}"
-          target="_blank"
-          rel="noopener noreferrer"
+          type="button"
+          data-football-match-index="${matchIndex}"
+          data-football-server-index="${servers.indexOf(server)}"
         >
           WATCH · ${escapeFootballText(server.server || "Server")}
-        </a>
+        </button>
       `).join("")
     : "<p>No stream currently available.</p>";
 
   return `
     <article class="football-match-card">
+      ${poster ? `
+        <img
+          class="football-match-poster"
+          src="${poster}"
+          alt="${title}"
+          loading="lazy"
+        >
+        <div class="football-match-poster-fallback" hidden>
+          Match poster unavailable
+        </div>
+      ` : `
+        <div class="football-match-poster-fallback">
+          Match poster unavailable
+        </div>
+      `}
       <h3>${title}</h3>
       <p>${league}</p>
       <p>${kickoff}</p>
@@ -2473,14 +1640,137 @@ fixtures.innerHTML = filteredMatches.map((match) => {
   `;
 }).join("");
 
+fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
+  image.addEventListener("error", () => {
+    image.hidden = true;
+    const fallback = image.nextElementSibling;
+    if (fallback) fallback.hidden = false;
+  });
+});
 
   } catch (error) {
     status.textContent = "Unable to load football matches.";
+    if (retryButton) retryButton.hidden = false;
     fixtures.innerHTML =
       `<div class="empty">${escapeFootballText(error.message)}</div>`;
   }
 }
 window.loadFootballMatches = loadFootballMatches;
+
+document.getElementById("football-retry")?.addEventListener("click", () => {
+  loadFootballMatches();
+});
+
+function splitFootballTeams(tag) {
+  const parts = String(tag || "").split(/\s+vs\s+/i);
+  return {
+    home: parts[0]?.trim() || "Home team",
+    away: parts[1]?.trim() || "Away team"
+  };
+}
+
+function footballServerChoices(match, matchIndex) {
+  const servers = Array.isArray(match.iframes) ? match.iframes : [];
+  return servers.map((server, serverIndex) => `
+    <button
+      class="football-match-open"
+      type="button"
+      data-football-match-index="${matchIndex}"
+      data-football-server-index="${serverIndex}"
+    >
+      WATCH · ${escapeFootballText(server.server || "Server")}
+    </button>
+  `).join("");
+}
+
+async function openFootballMatch(match, server) {
+  if (!await requireVerifiedPlaybackAccount() ||
+      !localStorage.getItem("acumenfx_session")) {
+    openAccountPage("signin");
+    return;
+  }
+
+  const fixtures = document.getElementById("football-fixtures");
+  const detail = document.getElementById("football-match-detail");
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  const iframe = document.getElementById("embed-sportex-player");
+  const watchLinks = document.getElementById("football-watch-links");
+  const detailStatus = document.getElementById("football-match-detail-status");
+
+  if (!fixtures || !detail || !playerWrap || !iframe || !watchLinks ||
+      !detailStatus) {
+    console.error("Football player elements could not be found.");
+    return;
+  }
+
+  const matchIndex = window.footballMatches.indexOf(match);
+  const teams = splitFootballTeams(match.tag);
+  document.getElementById("football-match-title").textContent =
+    match.tag || "Football stream";
+  document.getElementById("football-match-meta").textContent =
+    `${match.league || "Football"} · ${
+      match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff unavailable"
+    }`;
+  document.getElementById("football-home-team").textContent = teams.home;
+  document.getElementById("football-away-team").textContent = teams.away;
+  document.getElementById("football-match-score").textContent = "- : -";
+  document.getElementById("football-match-venue").textContent =
+    match.venue || "Venue unavailable";
+
+  watchLinks.innerHTML = footballServerChoices(match, matchIndex);
+  fixtures.hidden = true;
+  detail.hidden = false;
+  iframe.onload = null;
+  iframe.onerror = null;
+
+  let serverUrl;
+  try {
+    serverUrl = new URL(server?.url || "");
+    if (serverUrl.protocol !== "https:") throw new Error("Invalid protocol");
+  } catch {
+    detailStatus.textContent =
+      "This stream URL is invalid. Choose another available server.";
+    playerWrap.hidden = true;
+    iframe.removeAttribute("src");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  detailStatus.textContent = "Loading stream...";
+  playerWrap.hidden = false;
+  iframe.title = `${match.tag || "Football stream"} · ${
+    server.server || "Server"
+  }`;
+  iframe.onload = () => {
+    detailStatus.textContent =
+      "Stream loaded. If it does not appear, try another server.";
+  };
+  iframe.onerror = () => {
+    detailStatus.textContent =
+      "Unable to load this stream. Try another available server.";
+  };
+  iframe.src = serverUrl.href;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function closeFootballPlayer() {
+  const fixtures = document.getElementById("football-fixtures");
+  const detail = document.getElementById("football-match-detail");
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  const iframe = document.getElementById("embed-sportex-player");
+
+  if (iframe) {
+    iframe.onload = null;
+    iframe.onerror = null;
+    iframe.removeAttribute("src");
+  }
+  if (playerWrap) playerWrap.hidden = true;
+  if (detail) detail.hidden = true;
+  if (fixtures) fixtures.hidden = false;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
 function escapeFootballText(value) {
   const entities = {
@@ -2499,13 +1789,40 @@ function escapeFootballText(value) {
 const footballBackButton = document.getElementById("football-match-back");
 
 if (footballBackButton) {
-  footballBackButton.addEventListener("click", () => {
-    document.getElementById("football-match-detail").hidden = true;
-    document.getElementById("football-fixtures").hidden = false;
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  });
+  footballBackButton.addEventListener("click", closeFootballPlayer);
 }
+
+document.getElementById("football-fixtures")?.addEventListener(
+  "click",
+  (event) => {
+    const button = event.target.closest("[data-football-server-index]");
+    if (!button) return;
+
+    const match = window.footballMatches[
+      Number(button.dataset.footballMatchIndex)
+    ];
+    const server = match?.iframes?.[
+      Number(button.dataset.footballServerIndex)
+    ];
+    if (match && server) openFootballMatch(match, server);
+  }
+);
+
+document.getElementById("football-watch-links")?.addEventListener(
+  "click",
+  (event) => {
+    const button = event.target.closest("[data-football-server-index]");
+    if (!button) return;
+
+    const match = window.footballMatches[
+      Number(button.dataset.footballMatchIndex)
+    ];
+    const server = match?.iframes?.[
+      Number(button.dataset.footballServerIndex)
+    ];
+    if (match && server) openFootballMatch(match, server);
+  }
+);
 
 document.querySelectorAll(".football-filter").forEach((button) => {
   button.addEventListener("click", () => {
@@ -2538,302 +1855,4 @@ document.querySelectorAll(".football-filter").forEach((button) => {
   });
 });
 
-</script>
 
-<script>
-  const AUTH_API = "https://acumenfx-streaming-auth.devineacumen.workers.dev";
-
-function setAccessState(isAuthenticated) {
-  acumenFxAuthenticated = Boolean(isAuthenticated);
-  document.body.classList.toggle("authenticated", acumenFxAuthenticated);
-}
-
-function accountMessage(form, message, success = false) {
-  let output = form.querySelector(".account-message");
-
-  if (!output) {
-    output = document.createElement("p");
-    output.className = "account-message";
-    output.setAttribute("role", "status");
-    form.appendChild(output);
-  }
-
-  output.textContent = message;
-  output.style.color = success ? "#58d68d" : "#ff8b80";
-}
-
-async function accountRequest(path, data = null, token = null) {
-  const options = {
-    method: data === null ? "GET" : "POST",
-    headers: {}
-  };
-
-  if (data !== null) {
-    options.headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(data);
-  }
-
-  if (token) {
-    options.headers["Authorization"] = "Bearer " + token;
-  }
-
-  const response = await fetch(AUTH_API + path, options);
-  const result = await response.json();
-
-  if (!response.ok || !result.success) {
-    throw new Error(result.message || "Something went wrong.");
-  }
-
-  return result;
-}
-
-// Registration
-document.getElementById("signup-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const button = form.querySelector('[type="submit"]');
-
-  button.disabled = true;
-  button.textContent = "Creating account...";
-
-  try {
-    const result = await accountRequest("/api/register", {
-      username: form.elements.username.value,
-      email: form.elements.email.value,
-      password: form.elements.password.value
-    });
-
-    document.getElementById("verify-email").value =
-      form.elements.email.value.trim();
-
-    accountMessage(form, result.message, true);
-    form.reset();
-    openAccountPage("verify");
-  } catch (error) {
-    accountMessage(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Create Account";
-  }
-});
-
-// Email verification
-document.getElementById("verify-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const button = form.querySelector('[type="submit"]');
-
-  button.disabled = true;
-  button.textContent = "Verifying...";
-
-  try {
-    const result = await accountRequest("/api/verify", {
-      email: document.getElementById("verify-email").value,
-      code: document.getElementById("verify-code").value
-    });
-
-    accountMessage(form, result.message, true);
-    form.reset();
-    openAccountPage("signin");
-  } catch (error) {
-    accountMessage(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Verify Email";
-  }
-});
-
-// Resend verification code
-document.getElementById("resend-code")?.addEventListener("click", async () => {
-  const form = document.getElementById("verify-form");
-
-  try {
-    const result = await accountRequest("/api/resend-verification", {
-      email: document.getElementById("verify-email").value
-    });
-
-    accountMessage(form, result.message, true);
-  } catch (error) {
-    accountMessage(form, error.message);
-  }
-});
-
-// Sign in
-document.getElementById("signin-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const button = form.querySelector('[type="submit"]');
-
-  button.disabled = true;
-  button.textContent = "Signing in...";
-
-  try {
-    const result = await accountRequest("/api/login", {
-      identity: document.getElementById("signin-identity").value,
-      password: document.getElementById("signin-password").value
-    });
-
-    localStorage.setItem("acumenfx_session", result.token);
-
-    form.reset();
-    await loadAccountProfile();
-    setAccessState(true);
-    openAccountPage("profile");
-  } catch (error) {
-    accountMessage(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Sign In";
-  }
-});
-
-// Forgot password navigation
-document.getElementById("forgot-password-link")?.addEventListener("click", () => {
-  openAccountPage("forgot");
-});
-
-// Request password reset code
-document.getElementById("forgot-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const button = form.querySelector('[type="submit"]');
-
-  button.disabled = true;
-  button.textContent = "Sending...";
-
-  try {
-    const email = document.getElementById("forgot-email").value;
-
-    const result = await accountRequest("/api/forgot", { email });
-
-    document.getElementById("reset-email").value = email;
-    accountMessage(form, result.message, true);
-    openAccountPage("reset");
-  } catch (error) {
-    accountMessage(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Send Reset Code";
-  }
-});
-
-// Reset password
-document.getElementById("reset-form")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const form = event.currentTarget;
-  const button = form.querySelector('[type="submit"]');
-
-  button.disabled = true;
-  button.textContent = "Resetting...";
-
-  try {
-    const result = await accountRequest("/api/reset", {
-      email: document.getElementById("reset-email").value,
-      code: document.getElementById("reset-code").value,
-      password: document.getElementById("new-password").value
-    });
-
-    localStorage.removeItem("acumenfx_session");
-    accountMessage(form, result.message, true);
-    form.reset();
-    openAccountPage("signin");
-  } catch (error) {
-    accountMessage(form, error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Reset Password";
-  }
-});
-
-// Load personal profile
-async function loadAccountProfile() {
-  const token = localStorage.getItem("acumenfx_session");
-
-  if (!token) {
-    openAccountPage("signin");
-    return;
-  }
-
-  try {
-    const result = await accountRequest("/api/me", null, token);
-    const user = result.user;
-    if (!user || user.email_verified !== true) {
-      throw new Error("Please verify your email address and sign in again.");
-    }
-    setAccessState(true);
-
-    document.getElementById("profile-username").textContent = user.username;
-    document.getElementById("profile-email").textContent = user.email;
-    document.getElementById("profile-status").textContent =
-      user.email_verified ? "Verified" : "Not verified";
-
-    document.getElementById("profile-joined").textContent =
-      new Date(user.created_at * 1000).toLocaleDateString();
-
-    document.querySelector(".profile-avatar").textContent =
-      user.username.charAt(0).toUpperCase();
-
-  } catch (error) {
-    localStorage.removeItem("acumenfx_session");
-    setAccessState(false);
-    openAccountPage("signin");
-    throw error;
-  }
-}
-
-// Sign out
-document.getElementById("logout-button")?.addEventListener("click", async () => {
-  const token = localStorage.getItem("acumenfx_session");
-
-  try {
-    if (token) {
-      await accountRequest("/api/logout", {}, token);
-    }
-  } catch (error) {
-    console.error("Sign-out request failed:", error);
-  } finally {
-    localStorage.removeItem("acumenfx_session");
-    setAccessState(false);
-    openAccountPage("signin");
-  }
-});
-
-// Edit profile placeholder
-document.getElementById("edit-profile")?.addEventListener("click", () => {
-  alert("Profile editing will be available in a future update.");
-});
-
-// On every page load, verify the saved session before revealing any content.
-(async function initializeAcumenFxAccess() {
-  setAccessState(false);
-  const token = localStorage.getItem("acumenfx_session");
-  if (!token) {
-    openAccountPage("signin");
-    return;
-  }
-
-  try {
-    await loadAccountProfile();
-    setAccessState(true);
-    activateNav("home");
-    goHome();
-    const initialUrl = new URL(location.href);
-    const initialId = initialUrl.searchParams.get("watch");
-    const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
-    if (initialId) await openDetail(initialId, initialType);
-    else await loadCatalog(false);
-  } catch (error) {
-    console.warn("Saved session could not be restored:", error.message);
-    setAccessState(false);
-    openAccountPage("signin");
-  }
-})();
-
-</script>
-</body>
-</html>
