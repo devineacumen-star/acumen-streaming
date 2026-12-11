@@ -21,10 +21,11 @@ const imageBase = "https://image.tmdb.org/t/p";
 
 const PLAYER_CONFIG = {
   vidsrc: {
-    name: "VidSrc",
-    movieUrl: id => `https://vidsrc.to/embed/movie/${encodeURIComponent(id)}`,
+    name: "AnyEmbed",
+    movieUrl: id =>
+      `https://anyembed.xyz/embed/tmdb-movie-${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
-      `https://vidsrc.to/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+      `https://anyembed.xyz/embed/tmdb-tv-${encodeURIComponent(id)}-${season}-${episode}`
   },
   embedSu: {
     name: "Embed.su",
