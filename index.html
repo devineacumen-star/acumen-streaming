@@ -542,6 +542,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
   text-align: center;
   white-space: nowrap;
 }
+.football-source-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.football-source-grid .football-match-open {
+  width: 100%;
+  white-space: normal;
+}
 .football-match-open:hover,
 .football-match-open:focus-visible {
   background: #ffd1bd;
@@ -552,8 +562,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   box-shadow: 0 0 0 2px #ffb08d55;
 }
 #football-watch-links {
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow-x: visible;
   padding: 4px 0 8px;
   scrollbar-width: thin;
 }
@@ -1100,8 +1112,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <h3 id="player-title" class="player-title">Player</h3>
         <div class="player-toolbar" role="group"
           aria-label="Video player options">
-          <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">VidSrc</button>
-          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Embed.su (Ad-Free)</button>
+          <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">Src1</button>
+          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Src2</button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
         </div>
         <div id="player"></div>
@@ -1558,16 +1570,17 @@ const imageBase = "https://image.tmdb.org/t/p";
 
 const PLAYER_CONFIG = {
   vidsrc: {
-    name: "VidSrc",
+    name: "Src1",
     movieUrl: id => `https://vidsrc.to/embed/movie/${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
       `https://vidsrc.to/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
   },
   embedSu: {
-    name: "Embed.su",
-    movieUrl: id => `https://embed.su/embed/movie/${encodeURIComponent(id)}`,
+    name: "Src2",
+    movieUrl: id =>
+      `https://vidsrc.sh/embed/movie?tmdb=${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
-      `https://embed.su/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
+      `https://vidsrc.sh/embed/tv?tmdb=${encodeURIComponent(id)}&season=${season}&episode=${episode}`
   }
 };
 
@@ -3125,16 +3138,14 @@ fixtures.innerHTML = filteredMatches.map((match) => {
   const matchIndex = matches.indexOf(match);
 
   const watchLinks = servers.length
-    ? servers.map((server) => `
+    ? servers.map((server, serverIndex) => `
         <button
           class="football-match-open"
           type="button"
           data-football-match-index="${matchIndex}"
-          data-football-server-index="${servers.indexOf(server)}"
+          data-football-server-index="${serverIndex}"
         >
-          WATCH · ${escapeFootballText(server.source || "EsportEx")} · ${
-            escapeFootballText(server.server || "Server")
-          }
+          WATCH · Src${serverIndex + 1}
         </button>
       `).join("")
     : "<p>No stream currently available.</p>";
@@ -3159,7 +3170,7 @@ fixtures.innerHTML = filteredMatches.map((match) => {
       <h3>${title}</h3>
       <p>${league}</p>
       <p>${kickoff}</p>
-      <div>${watchLinks}</div>
+      <div class="football-source-grid">${watchLinks}</div>
     </article>
   `;
 }).join("");
@@ -3308,14 +3319,12 @@ function footballServerChoices(match, matchIndex) {
       data-football-match-index="${matchIndex}"
       data-football-server-index="${serverIndex}"
     >
-      WATCH · ${escapeFootballText(server.source || "EsportEx")} · ${
-        escapeFootballText(server.server || "Server")
-      }
+      WATCH · Src${serverIndex + 1}
     </button>
   `).join("");
 }
 
-async function openFootballMatch(match, server) {
+async function openFootballMatch(match, server, sourceIndex = 0) {
   if (!await requireVerifiedPlaybackAccount() ||
       !localStorage.getItem("acumenfx_session")) {
     openAccountPage("signin");
@@ -3370,10 +3379,7 @@ async function openFootballMatch(match, server) {
 
   detailStatus.textContent = "Loading stream...";
   playerWrap.hidden = false;
-  iframe.title = `${match.tag || "Football stream"} · ${
-    server.source || "EsportEx"
-  } · ${server.server || "Server"
-  }`;
+  iframe.title = `${match.tag || "Football stream"} · Src${sourceIndex + 1}`;
   iframe.onload = () => {
     detailStatus.textContent =
       "Stream loaded. If it does not appear, try another server.";
@@ -3437,7 +3443,13 @@ document.getElementById("football-fixtures")?.addEventListener(
     const server = match?.iframes?.[
       Number(button.dataset.footballServerIndex)
     ];
-    if (match && server) openFootballMatch(match, server);
+    if (match && server) {
+      openFootballMatch(
+        match,
+        server,
+        Number(button.dataset.footballServerIndex)
+      );
+    }
   }
 );
 
@@ -3453,7 +3465,13 @@ document.getElementById("football-watch-links")?.addEventListener(
     const server = match?.iframes?.[
       Number(button.dataset.footballServerIndex)
     ];
-    if (match && server) openFootballMatch(match, server);
+    if (match && server) {
+      openFootballMatch(
+        match,
+        server,
+        Number(button.dataset.footballServerIndex)
+      );
+    }
   }
 );
 
