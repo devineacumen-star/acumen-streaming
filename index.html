@@ -3532,9 +3532,10 @@ function profilePictureKey(username) {
   return `acumenfx_profile_picture:${username.toLowerCase()}`;
 }
 
-function renderProfileAvatar(displayName, username) {
+function renderProfileAvatar(displayName, username, profilePicture) {
   const avatar = document.querySelector(".profile-avatar");
-  const storedPicture = localStorage.getItem(profilePictureKey(username));
+  const storedPicture = profilePicture ||
+    localStorage.getItem(profilePictureKey(username));
   avatar.replaceChildren();
 
   if (storedPicture) {
@@ -3571,7 +3572,7 @@ function renderAccountProfile(user) {
   document.getElementById("profile-joined").textContent =
     new Date(user.created_at * 1000).toLocaleDateString();
 
-  renderProfileAvatar(displayName, user.username);
+  renderProfileAvatar(displayName, user.username, user.profile_picture);
   document.getElementById("profile-display-name").value =
     user.display_name || "";
 }
@@ -3716,12 +3717,24 @@ editProfilePictureForm?.addEventListener("submit", async event => {
 
   try {
     const picture = await resizeProfilePicture(file);
+    const token = localStorage.getItem("acumenfx_session");
+
+    if (!token) {
+      accountMessage(form, "Your session has expired. Please sign in again.");
+      openAccountPage("signin");
+      return;
+    }
+
+    const result = await accountRequest("/api/me/profile-picture", {
+      profile_picture: picture
+    }, token);
     localStorage.setItem(profilePictureKey(username), picture);
     renderProfileAvatar(
       document.getElementById("profile-username").textContent,
-      username
+      username,
+      result.user.profile_picture
     );
-    accountMessage(form, "Profile picture updated.", true);
+    accountMessage(form, result.message, true);
   } catch (error) {
     accountMessage(form, error.message);
   } finally {
