@@ -131,6 +131,9 @@ function img(path, size = "w500") {
   return `${imageBase}/${size}${String(path).startsWith("/") ? "" : "/"}${path}`;
 }
 function safeImage(url) {
+  if (!url || ["null", "undefined"].includes(String(url).toLowerCase())) {
+    return "";
+  }
   try {
     const parsed = new URL(url, location.origin);
     if (parsed.protocol === "https:" || parsed.origin === location.origin) return parsed.href;
@@ -1826,6 +1829,9 @@ function escapeFootballText(value) {
 }
 
 function footballPosterUrl(value) {
+  if (!value || ["null", "undefined"].includes(String(value).toLowerCase())) {
+    return "";
+  }
   const poster = safeImage(value);
   if (!poster) return "";
   return "https://acumenfx-streaming-auth.devineacumen.workers.dev" +
