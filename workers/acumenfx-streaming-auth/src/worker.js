@@ -8,7 +8,7 @@ function corsHeaders() {
   return {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": SITE_ORIGIN,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin"
   };
@@ -965,6 +965,215 @@ async function updateProfilePicture(request, env) {
   }
 }
 
+async function removeProfilePicture(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET profile_picture = NULL, updated_at = ?
+      WHERE id = ?
+    `).bind(now, user.id).run();
+
+    const updatedUser = await env.DB.prepare(`
+      SELECT
+        id,
+        username,
+        email,
+        display_name,
+        profile_picture,
+        email_verified,
+        created_at,
+        updated_at
+      FROM users
+      WHERE id = ?
+    `).bind(user.id).first();
+
+    return json({
+      success: true,
+      message: "Your profile picture has been removed.",
+      user: publicProfile(updatedUser)
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your profile picture could not be removed."
+    }, 500);
+  }
+}
+
+async function listSessions(request, env) {
+  try {
+    const token = getBearerToken(request);
+    const user = await getSessionUser(request, env);
+
+    if (!token || !user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const currentHash = await sha256(token);
+
+    await env.DB.prepare(`
+      DELETE FROM sessions
+      WHERE user_id = ? AND expires_at <= ?
+    `).bind(user.id, now).run();
+
+    const result = await env.DB.prepare(`
+      SELECT id, created_at, expires_at
+      FROM sessions
+      WHERE user_id = ? AND expires_at > ?
+      ORDER BY created_at DESC
+    `).bind(user.id, now).all();
+
+    const sessions = (result.results || []).map(session => ({
+      current: session.id === currentHash,
+      created_at: session.created_at,
+      expires_at: session.expires_at
+    }));
+
+    return json({
+      success: true,
+      sessions
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your signed-in devices could not be loaded."
+    }, 500);
+  }
+}
+
+async function logoutOtherDevices(request, env) {
+  try {
+    const token = getBearerToken(request);
+    const user = await getSessionUser(request, env);
+
+    if (!token || !user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const currentHash = await sha256(token);
+
+    await env.DB.prepare(`
+      DELETE FROM sessions
+      WHERE user_id = ? AND id <> ?
+    `).bind(user.id, currentHash).run();
+
+    return json({
+      success: true,
+      message: "Other signed-in devices have been signed out."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Other signed-in devices could not be signed out."
+    }, 500);
+  }
+}
+
+async function logoutAllDevices(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    await env.DB.prepare(
+      "DELETE FROM sessions WHERE user_id = ?"
+    ).bind(user.id).run();
+
+    return json({
+      success: true,
+      message: "All devices have been signed out."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "All devices could not be signed out."
+    }, 500);
+  }
+}
+
+async function deleteAccount(request, env) {
+  const body = await readBody(request);
+
+  if (!body || typeof body.current_password !== "string" ||
+      !body.current_password || body.current_password.length > 128) {
+    return json({
+      success: false,
+      message: "Enter your current password."
+    }, 400);
+  }
+
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    if (!await checkPassword(body.current_password, user.password_hash)) {
+      return json({
+        success: false,
+        message: "Your current password is incorrect."
+      }, 401);
+    }
+
+    await env.DB.batch([
+      env.DB.prepare(
+        "DELETE FROM sessions WHERE user_id = ?"
+      ).bind(user.id),
+      env.DB.prepare(
+        "DELETE FROM verification_codes WHERE user_id = ?"
+      ).bind(user.id),
+      env.DB.prepare(
+        "DELETE FROM user_library WHERE user_id = ?"
+      ).bind(user.id),
+      env.DB.prepare(
+        "DELETE FROM users WHERE id = ?"
+      ).bind(user.id)
+    ]);
+
+    return json({
+      success: true,
+      message: "Your account has been permanently deleted."
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your account could not be deleted."
+    }, 500);
+  }
+}
+
 async function updateUsername(request, env) {
   const body = await readBody(request);
 
@@ -1476,6 +1685,27 @@ export default {
 
     if (path === "/api/me/profile-picture" && request.method === "POST") {
       return updateProfilePicture(request, env);
+    }
+
+    if (path === "/api/me/profile-picture" && request.method === "DELETE") {
+      return removeProfilePicture(request, env);
+    }
+
+    if (path === "/api/me/sessions" && request.method === "GET") {
+      return listSessions(request, env);
+    }
+
+    if (path === "/api/me/sessions/logout-other" &&
+        request.method === "POST") {
+      return logoutOtherDevices(request, env);
+    }
+
+    if (path === "/api/logout-all" && request.method === "POST") {
+      return logoutAllDevices(request, env);
+    }
+
+    if (path === "/api/me" && request.method === "DELETE") {
+      return deleteAccount(request, env);
     }
 
     if (path === "/api/me/username" && request.method === "POST") {

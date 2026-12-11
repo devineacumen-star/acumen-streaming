@@ -721,6 +721,42 @@ button:disabled{opacity:.5;cursor:not-allowed}
   margin: 0;
 }
 
+.profile-danger {
+  color: #ff8b80 !important;
+  border-color: #ff8b8055 !important;
+}
+
+.profile-danger-note {
+  color: #ff8b80;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.profile-session-list {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.profile-session-items {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.profile-session-item {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #ffffff08;
+  font-size: 13px;
+}
+
+.profile-session-item strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
 .profile-edit-form {
   margin-top: 18px;
   padding-top: 18px;
@@ -1322,9 +1358,25 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <button class="btn btn-ghost" id="edit-password" type="button">
         Change Password
       </button>
+      <button class="btn btn-ghost" id="profile-sessions" type="button">
+        Manage Signed-In Devices
+      </button>
+      <button class="btn btn-ghost" id="remove-profile-picture" type="button">
+        Remove Profile Picture
+      </button>
+      <button class="btn btn-ghost" id="logout-other-devices" type="button">
+        Sign Out Other Devices
+      </button>
+      <button class="btn btn-ghost" id="logout-all-devices" type="button">
+        Sign Out All Devices
+      </button>
       <button class="btn btn-ghost" id="profile-forgot-password"
         type="button">
         Forgot Password
+      </button>
+      <button class="btn btn-ghost profile-danger" id="delete-account"
+        type="button">
+        Delete Account
       </button>
       <button class="btn btn-ghost" id="profile-edit-close"
         type="button">
@@ -1349,6 +1401,39 @@ button:disabled{opacity:.5;cursor:not-allowed}
         </button>
       </div>
     </form>
+
+    <div id="profile-session-list" class="profile-session-list" hidden>
+      <h4>Signed-In Devices</h4>
+      <p id="profile-session-status" class="note">Loading sessions...</p>
+      <div id="profile-session-items" class="profile-session-items"></div>
+      <button class="btn btn-ghost" id="profile-session-close"
+        type="button">
+        Close
+      </button>
+    </div>
+
+    <form id="delete-account-form" class="profile-edit-form" hidden>
+      <p class="profile-danger-note">
+        Deleting your account permanently removes your profile, favorites,
+        Continue Watching history and signed-in devices.
+      </p>
+      <label for="delete-account-password">Current password</label>
+      <input id="delete-account-password" name="current_password"
+        type="password" autocomplete="current-password" required>
+
+      <div>
+        <button class="btn btn-primary profile-danger" type="submit">
+          Permanently Delete Account
+        </button>
+        <button class="btn btn-ghost" data-profile-form-cancel
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
+    <p id="profile-action-message" class="account-message" role="status"
+      hidden></p>
 
     <form id="edit-profile-picture-form" class="profile-edit-form" hidden>
       <label for="profile-picture">Choose a profile picture</label>
@@ -3307,9 +3392,9 @@ function emailVerificationRequired(error) {
   return /email.*verif|verif.*email/.test(message);
 }
 
-async function accountRequest(path, data = null, token = null) {
+async function accountRequest(path, data = null, token = null, method = null) {
   const options = {
-    method: data === null ? "GET" : "POST",
+    method: method || (data === null ? "GET" : "POST"),
     headers: {}
   };
 
@@ -3685,6 +3770,7 @@ const editProfilePictureForm =
 const editUsernameForm = document.getElementById("edit-username-form");
 const editEmailForm = document.getElementById("edit-email-form");
 const editPasswordForm = document.getElementById("edit-password-form");
+const deleteAccountForm = document.getElementById("delete-account-form");
 
 editProfilePictureForm?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -3826,6 +3912,10 @@ document.getElementById("edit-password")?.addEventListener("click", () => {
   openProfileEditForm(editPasswordForm, "#profile-current-password");
 });
 
+document.getElementById("delete-account")?.addEventListener("click", () => {
+  openProfileEditForm(deleteAccountForm, "#delete-account-password");
+});
+
 document.querySelectorAll("[data-profile-form-cancel]").forEach(button => {
   button.addEventListener("click", () => {
     const form = button.closest("form");
@@ -3841,6 +3931,135 @@ document.getElementById("profile-forgot-password")?.addEventListener(
     document.getElementById("forgot-email").value =
       document.getElementById("profile-email").textContent;
     openAccountPage("forgot");
+  }
+);
+
+function showProfileActionMessage(message, success = false) {
+  const output = document.getElementById("profile-action-message");
+  output.hidden = false;
+  output.textContent = message;
+  output.style.color = success ? "#58d68d" : "#ff8b80";
+}
+
+function getProfileToken() {
+  const token = localStorage.getItem("acumenfx_session");
+  if (!token) {
+    showProfileActionMessage("Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+  }
+  return token;
+}
+
+async function loadProfileSessions() {
+  const token = getProfileToken();
+  if (!token) return;
+
+  const list = document.getElementById("profile-session-list");
+  const status = document.getElementById("profile-session-status");
+  const items = document.getElementById("profile-session-items");
+  list.hidden = false;
+  status.textContent = "Loading sessions...";
+  items.replaceChildren();
+
+  try {
+    const result = await accountRequest("/api/me/sessions", null, token);
+    status.textContent = result.sessions.length
+      ? `${result.sessions.length} signed-in device${result.sessions.length === 1 ? "" : "s"}`
+      : "No signed-in devices found.";
+
+    result.sessions.forEach(session => {
+      const item = document.createElement("div");
+      item.className = "profile-session-item";
+      const title = document.createElement("strong");
+      title.textContent = session.current ? "Current device" : "Other device";
+      const date = document.createElement("span");
+      date.textContent =
+        `Signed in ${new Date(session.created_at * 1000).toLocaleString()}`;
+      item.append(title, date);
+      items.append(item);
+    });
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+document.getElementById("profile-sessions")?.addEventListener("click", () => {
+  loadProfileSessions();
+});
+
+document.getElementById("profile-session-close")?.addEventListener("click", () => {
+  document.getElementById("profile-session-list").hidden = true;
+});
+
+document.getElementById("remove-profile-picture")?.addEventListener(
+  "click",
+  async () => {
+    const token = getProfileToken();
+    if (!token || !confirm("Remove your profile picture?")) return;
+
+    try {
+      const result = await accountRequest(
+        "/api/me/profile-picture",
+        null,
+        token,
+        "DELETE"
+      );
+      localStorage.removeItem(profilePictureKey(
+        document.getElementById("profile-registered-username")
+          .textContent.replace("Username: ", "").trim()
+      ));
+      renderAccountProfile(result.user);
+      showProfileActionMessage(result.message, true);
+    } catch (error) {
+      showProfileActionMessage(error.message);
+    }
+  }
+);
+
+document.getElementById("logout-other-devices")?.addEventListener(
+  "click",
+  async () => {
+    const token = getProfileToken();
+    if (!token ||
+        !confirm("Sign out all other devices? Your current device stays signed in.")) {
+      return;
+    }
+
+    try {
+      const result = await accountRequest(
+        "/api/me/sessions/logout-other",
+        {},
+        token
+      );
+      showProfileActionMessage(result.message, true);
+      await loadProfileSessions();
+    } catch (error) {
+      showProfileActionMessage(error.message);
+    }
+  }
+);
+
+document.getElementById("logout-all-devices")?.addEventListener(
+  "click",
+  async () => {
+    const token = getProfileToken();
+    if (!token ||
+        !confirm("Sign out this device and every other signed-in device?")) {
+      return;
+    }
+
+    try {
+      const result = await accountRequest("/api/logout-all", {}, token);
+      localStorage.removeItem("acumenfx_session");
+      clearAccountLibrary();
+      updateAccountNavigation(false);
+      stopPlayer();
+      closeFootballPlayer();
+      openAccountPage("signin");
+      accountMessage(document.getElementById("signin-form"), result.message, true);
+    } catch (error) {
+      showProfileActionMessage(error.message);
+    }
   }
 );
 
@@ -3996,6 +4215,46 @@ editPasswordForm?.addEventListener("submit", async event => {
   } finally {
     button.disabled = false;
     button.textContent = "Change Password";
+  }
+});
+
+deleteAccountForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const token = localStorage.getItem("acumenfx_session");
+
+  if (!token) {
+    accountMessage(form, "Your session has expired. Please sign in again.");
+    openAccountPage("signin");
+    return;
+  }
+
+  if (!confirm(
+    "Permanently delete your account? This cannot be undone."
+  )) return;
+
+  button.disabled = true;
+  button.textContent = "Deleting...";
+
+  try {
+    const result = await accountRequest("/api/me", {
+      current_password: form.elements.current_password.value
+    }, token, "DELETE");
+
+    localStorage.removeItem("acumenfx_session");
+    clearAccountLibrary();
+    updateAccountNavigation(false);
+    stopPlayer();
+    closeFootballPlayer();
+    openAccountPage("signin");
+    accountMessage(document.getElementById("signin-form"), result.message, true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Permanently Delete Account";
   }
 });
 

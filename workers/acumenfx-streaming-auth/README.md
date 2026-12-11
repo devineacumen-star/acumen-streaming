@@ -87,9 +87,14 @@ Authenticated account-management endpoints:
 
 - `POST /api/me/display-name`
 - `POST /api/me/profile-picture`
+- `DELETE /api/me/profile-picture`
 - `POST /api/me/username`
 - `POST /api/me/email`
 - `POST /api/me/password`
+- `GET /api/me/sessions`
+- `POST /api/me/sessions/logout-other`
+- `POST /api/logout-all`
+- `DELETE /api/me`
 
 Authenticated personal-library endpoints:
 
@@ -100,3 +105,9 @@ Username, email, and password changes require the account's current password.
 Email changes send a verification code to the new address and invalidate
 existing sessions until the new address is verified. Password changes invalidate
 all existing sessions and require a fresh sign-in.
+
+Session management lists active devices without exposing session tokens.
+Signing out other devices keeps the current session active. Signing out all
+devices invalidates every session. Account deletion requires the current
+password and permanently removes the account, library, verification records,
+and sessions.
