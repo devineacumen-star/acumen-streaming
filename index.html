@@ -909,6 +909,35 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border-radius: 12px;
 }
 
+#player-wrap.player-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  background: #000 !important;
+  padding: 12px !important;
+  overflow-y: auto !important;
+}
+
+#player-wrap.player-expanded #player {
+  width: 100% !important;
+  height: calc(100dvh - 110px) !important;
+  min-height: 250px;
+}
+
+#player-wrap.player-expanded #player iframe,
+#player-wrap.player-expanded #player video {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+}
+
+body.player-fullscreen-active {
+  overflow: hidden !important;
+}
+
 </style>
 </head>
 
@@ -1114,7 +1143,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           aria-label="Video player options">
           <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">Src1</button>
           <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Src2</button>
-          <button id="player-super-embed" class="player-choice" type="button" aria-pressed="true">Src3</button>
+          <button id="player-super-embed" class="player-choice" type="button" aria-pressed="false">Src3</button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
         </div>
         <div id="player"></div>
@@ -2619,16 +2648,28 @@ $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
 $("#player-embed-su").addEventListener("click", () => replayCurrent("embedSu"));
 $("#player-super-embed").addEventListener("click", () => replayCurrent("superEmbed"));
 $("#close-player").addEventListener("click", stopPlayer);
+
 $("#player-fullscreen").addEventListener("click", async () => {
-  const player = $("#player");
-  const frame = player.querySelector("iframe,video");
+  const wrap = $("#player-wrap");
+
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (frame?.requestFullscreen) await frame.requestFullscreen();
-    else if (player.requestFullscreen) await player.requestFullscreen();
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      wrap.classList.remove("player-expanded");
+      document.body.classList.remove("player-fullscreen-active");
+      return;
+    }
+
+    if (wrap.requestFullscreen) {
+      await wrap.requestFullscreen();
+      return;
+    }
   } catch (error) {
-    $("#player-note").textContent = "Fullscreen could not be opened in this browser.";
+    // Use mobile fallback.
   }
+
+  const expanded = wrap.classList.toggle("player-expanded");
+  document.body.classList.toggle("player-fullscreen-active", expanded);
 });
 
 /* ---------- Watchlist and history ---------- */
