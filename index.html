@@ -327,6 +327,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border-color: var(--accent);
 }
 
+.member-home-suggestions {
+  margin-top: 28px;
+}
+
+.member-home-suggestions h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.member-home-suggestions p {
+  margin: 4px 0 12px;
+}
+
 @media(min-width:800px){
   .hero-body{padding:28px 24px}
   .wrap{padding:14px 24px 110px}
@@ -666,6 +679,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
   font-size: 26px;
   font-weight: 800;
   margin-bottom: 15px;
+  overflow: hidden;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .profile-details {
@@ -792,7 +812,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <main>
 <section id="member-home-page" class="wrap member-home" hidden>
-  <p>Welcome back, <strong id="member-home-name">Member</strong></p>
+  <p><span id="member-home-greeting">Welcome back</span>,
+    <strong id="member-home-name">Member</strong></p>
   <h1>Member Home</h1>
   <p>Choose what you want to explore today.</p>
   <div class="member-home-grid">
@@ -808,10 +829,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <strong>Football</strong>
       <span>Browse fixtures and open verified streams.</span>
     </button>
+    <button class="member-home-card" data-nav="mylist" type="button">
+      <strong>My List</strong>
+      <span>Pick up where you left off with saved titles.</span>
+    </button>
     <button class="member-home-card" data-nav="profile" type="button">
       <strong>My Profile</strong>
       <span>View your account details.</span>
     </button>
+  </div>
+
+  <div class="member-home-suggestions">
+    <h2>Suggested for you</h2>
+    <p>Fresh picks from the library, chosen for your next watch.</p>
+    <div id="member-home-suggestions" class="rail"></div>
   </div>
 </section>
 
@@ -1159,7 +1190,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <h2>My Profile</h2>
 
   <div class="profile-card">
-    <div class="profile-avatar">A</div>
+    <div class="profile-avatar" aria-label="Profile picture">A</div>
 
     <h3 id="profile-username">Username</h3>
     <p id="profile-registered-username">Username: </p>
@@ -1177,6 +1208,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div id="profile-edit-menu" hidden>
       <button class="btn btn-ghost" id="edit-display-name" type="button">
         Edit Display Name
+      </button>
+      <button class="btn btn-ghost" id="edit-profile-picture" type="button">
+        Change Profile Picture
       </button>
       <button class="btn btn-ghost" id="edit-username" type="button">
         Change Username
@@ -1209,6 +1243,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
         </button>
         <button class="btn btn-ghost" id="edit-profile-cancel"
           data-profile-form-cancel
+          type="button">
+          Cancel
+        </button>
+      </div>
+    </form>
+
+    <form id="edit-profile-picture-form" class="profile-edit-form" hidden>
+      <label for="profile-picture">Choose a profile picture</label>
+      <input id="profile-picture" name="profile_picture"
+        type="file" accept="image/jpeg,image/png,image/webp">
+      <small>JPG, PNG or WebP. The image will be resized for your profile.</small>
+
+      <div>
+        <button class="btn btn-primary" type="submit">
+          Save Profile Picture
+        </button>
+        <button class="btn btn-ghost" data-profile-form-cancel
           type="button">
           Cancel
         </button>
@@ -1781,6 +1832,7 @@ async function loadCatalog(append = false) {
     }
 
     renderCategories(displayItems);
+    renderMemberSuggestions(displayItems);
 
     if (!append && displayItems.length) {
       renderHero(displayItems[0]);
@@ -1805,6 +1857,15 @@ async function loadCatalog(append = false) {
     $("#load-more").disabled = false;
   }
 }
+
+function renderMemberSuggestions(items) {
+  const rail = document.getElementById("member-home-suggestions");
+  if (!rail) return;
+
+  rail.replaceChildren();
+  items.slice(0, 6).forEach(item => rail.append(card(item)));
+}
+
 async function runSearch(query) {
   const mode = browseMode;
   $("#status").textContent = "Searching…";
@@ -3341,22 +3402,50 @@ document.getElementById("reset-form")?.addEventListener("submit", async event =>
   }
 });
 
+function profilePictureKey(username) {
+  return `acumenfx_profile_picture:${username.toLowerCase()}`;
+}
+
+function renderProfileAvatar(displayName, username) {
+  const avatar = document.querySelector(".profile-avatar");
+  const storedPicture = localStorage.getItem(profilePictureKey(username));
+  avatar.replaceChildren();
+
+  if (storedPicture) {
+    const image = document.createElement("img");
+    image.src = storedPicture;
+    image.alt = `${displayName} profile picture`;
+    image.onerror = () => {
+      localStorage.removeItem(profilePictureKey(username));
+      renderProfileAvatar(displayName, username);
+    };
+    avatar.append(image);
+    return;
+  }
+
+  avatar.textContent = displayName.charAt(0).toUpperCase();
+}
+
 function renderAccountProfile(user) {
   const displayName = user.display_name || user.username;
+  const hour = new Date().getHours();
+  const greeting = hour < 12
+    ? "Good morning"
+    : hour < 18 ? "Good afternoon" : "Good evening";
 
   document.getElementById("profile-username").textContent = displayName;
   document.getElementById("profile-registered-username").textContent =
     `Username: ${user.username}`;
   document.getElementById("profile-email").textContent = user.email;
   document.getElementById("member-home-name").textContent = displayName;
+  document.getElementById("member-home-greeting").textContent = greeting;
   document.getElementById("profile-status").textContent =
     user.email_verified ? "Verified" : "Not verified";
 
   document.getElementById("profile-joined").textContent =
     new Date(user.created_at * 1000).toLocaleDateString();
 
-  document.querySelector(".profile-avatar").textContent =
-    displayName.charAt(0).toUpperCase();
+  renderProfileAvatar(displayName, user.username);
   document.getElementById("profile-display-name").value =
     user.display_name || "";
 }
@@ -3430,9 +3519,104 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
 const editProfileButton = document.getElementById("edit-profile");
 const profileEditMenu = document.getElementById("profile-edit-menu");
 const editProfileForm = document.getElementById("edit-profile-form");
+const editProfilePictureForm =
+  document.getElementById("edit-profile-picture-form");
 const editUsernameForm = document.getElementById("edit-username-form");
 const editEmailForm = document.getElementById("edit-email-form");
 const editPasswordForm = document.getElementById("edit-password-form");
+
+editProfilePictureForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const form = event.currentTarget;
+  const button = form.querySelector('[type="submit"]');
+  const file = form.elements.profile_picture.files[0];
+  const username = document
+    .getElementById("profile-registered-username")
+    .textContent
+    .replace("Username: ", "")
+    .trim();
+
+  if (!file) {
+    accountMessage(form, "Choose a profile picture first.");
+    return;
+  }
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    accountMessage(form, "Use a JPG, PNG or WebP image.");
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    accountMessage(form, "Choose an image smaller than 5 MB.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    const picture = await resizeProfilePicture(file);
+    localStorage.setItem(profilePictureKey(username), picture);
+    renderProfileAvatar(
+      document.getElementById("profile-username").textContent,
+      username
+    );
+    accountMessage(form, "Profile picture updated.", true);
+  } catch (error) {
+    accountMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Save Profile Picture";
+  }
+});
+
+function resizeProfilePicture(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onerror = () => reject(new Error("Could not read that image."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Choose a valid image file."));
+      image.onload = () => {
+        const size = Math.min(image.width, image.height);
+        const startX = (image.width - size) / 2;
+        const startY = (image.height - size) / 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 512;
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+          reject(new Error("Your browser cannot process that image."));
+          return;
+        }
+
+        context.drawImage(
+          image,
+          startX,
+          startY,
+          size,
+          size,
+          0,
+          0,
+          512,
+          512
+        );
+
+        const dataUrl = canvas.toDataURL("image/webp", 0.84);
+        if (!dataUrl.startsWith("data:image/")) {
+          reject(new Error("Your browser cannot save that image."));
+          return;
+        }
+        resolve(dataUrl);
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 editProfileButton?.addEventListener("click", () => {
   profileEditMenu.hidden = false;
@@ -3452,6 +3636,10 @@ function openProfileEditForm(form, focusSelector) {
 
 document.getElementById("edit-display-name")?.addEventListener("click", () => {
   openProfileEditForm(editProfileForm, "#profile-display-name");
+});
+
+document.getElementById("edit-profile-picture")?.addEventListener("click", () => {
+  openProfileEditForm(editProfilePictureForm, "#profile-picture");
 });
 
 document.getElementById("edit-username")?.addEventListener("click", () => {
@@ -3533,10 +3721,25 @@ editUsernameForm?.addEventListener("submit", async event => {
   button.textContent = "Saving...";
 
   try {
+    const previousUsername = document
+      .getElementById("profile-registered-username")
+      .textContent
+      .replace("Username: ", "")
+      .trim();
     const result = await accountRequest("/api/me/username", {
       username: form.elements.username.value,
       current_password: form.elements.current_password.value
     }, token);
+
+    const previousPicture =
+      localStorage.getItem(profilePictureKey(previousUsername));
+    if (previousPicture) {
+      localStorage.setItem(
+        profilePictureKey(result.user.username),
+        previousPicture
+      );
+      localStorage.removeItem(profilePictureKey(previousUsername));
+    }
 
     renderAccountProfile(result.user);
     form.reset();
