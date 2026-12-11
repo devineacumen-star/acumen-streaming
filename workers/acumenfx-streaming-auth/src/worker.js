@@ -637,6 +637,7 @@ async function getSessionUser(request, env) {
       users.email,
       users.password_hash,
       users.display_name,
+      users.profile_picture,
       users.email_verified,
       users.created_at,
       users.updated_at
@@ -656,6 +657,7 @@ function publicProfile(user) {
     username: user.username,
     email: user.email,
     display_name: user.display_name || null,
+    profile_picture: user.profile_picture || null,
     email_verified: user.email_verified === 1,
     created_at: user.created_at,
     updated_at: user.updated_at
@@ -859,6 +861,7 @@ async function updateDisplayName(request, env) {
         username,
         email,
         display_name,
+        profile_picture,
         email_verified,
         created_at,
         updated_at
@@ -883,6 +886,81 @@ async function updateDisplayName(request, env) {
     return json({
       success: false,
       message: "Your profile could not be updated."
+    }, 500);
+  }
+}
+
+async function updateProfilePicture(request, env) {
+  const body = await readBody(request);
+
+  if (!body || !Object.prototype.hasOwnProperty.call(body, "profile_picture")) {
+    return json({
+      success: false,
+      message: "Choose a profile picture first."
+    }, 400);
+  }
+
+  const profilePicture = body.profile_picture;
+  const validPicture = typeof profilePicture === "string"
+    && /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(profilePicture)
+    && profilePicture.length <= 500000;
+
+  if (!validPicture) {
+    return json({
+      success: false,
+      message: "The profile picture is invalid or too large."
+    }, 400);
+  }
+
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+
+    await env.DB.prepare(`
+      UPDATE users
+      SET profile_picture = ?, updated_at = ?
+      WHERE id = ?
+    `).bind(profilePicture, now, user.id).run();
+
+    const updatedUser = await env.DB.prepare(`
+      SELECT
+        id,
+        username,
+        email,
+        display_name,
+        profile_picture,
+        email_verified,
+        created_at,
+        updated_at
+      FROM users
+      WHERE id = ?
+    `).bind(user.id).first();
+
+    if (!updatedUser) {
+      return json({
+        success: false,
+        message: "Your profile picture could not be saved."
+      }, 500);
+    }
+
+    return json({
+      success: true,
+      message: "Your profile picture has been updated.",
+      user: publicProfile(updatedUser)
+    });
+
+  } catch {
+    return json({
+      success: false,
+      message: "Your profile picture could not be saved."
     }, 500);
   }
 }
@@ -947,7 +1025,7 @@ async function updateUsername(request, env) {
     ).bind(username, now, user.id).run();
 
     const updatedUser = await env.DB.prepare(`
-      SELECT id, username, email, display_name, email_verified,
+      SELECT id, username, email, display_name, profile_picture, email_verified,
         created_at, updated_at
       FROM users
       WHERE id = ?
@@ -1394,6 +1472,10 @@ export default {
 
     if (path === "/api/me/display-name" && request.method === "POST") {
       return updateDisplayName(request, env);
+    }
+
+    if (path === "/api/me/profile-picture" && request.method === "POST") {
+      return updateProfilePicture(request, env);
     }
 
     if (path === "/api/me/username" && request.method === "POST") {

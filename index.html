@@ -1065,7 +1065,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <div class="player-toolbar" role="group"
           aria-label="Video player options">
           <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">VidSrc</button>
-          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false" disabled>Incoming soon </button>
+          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Embed.su (Ad-Free)</button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
         </div>
         <div id="player"></div>
@@ -1480,8 +1480,9 @@ const PLAYER_CONFIG = {
   },
   embedSu: {
     name: "Embed.su",
-    movieUrl: "",
-    tvUrl: ""
+    movieUrl: id => `https://embed.su/embed/movie/${encodeURIComponent(id)}`,
+    tvUrl: (id, season, episode) =>
+      `https://embed.su/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
   }
 };
 
@@ -3532,9 +3533,10 @@ function profilePictureKey(username) {
   return `acumenfx_profile_picture:${username.toLowerCase()}`;
 }
 
-function renderProfileAvatar(displayName, username) {
+function renderProfileAvatar(displayName, username, profilePicture = null) {
   const avatar = document.querySelector(".profile-avatar");
-  const storedPicture = localStorage.getItem(profilePictureKey(username));
+  const storedPicture = profilePicture ||
+    localStorage.getItem(profilePictureKey(username));
   avatar.replaceChildren();
 
   if (storedPicture) {
@@ -3571,7 +3573,7 @@ function renderAccountProfile(user) {
   document.getElementById("profile-joined").textContent =
     new Date(user.created_at * 1000).toLocaleDateString();
 
-  renderProfileAvatar(displayName, user.username);
+  renderProfileAvatar(displayName, user.username, user.profile_picture);
   document.getElementById("profile-display-name").value =
     user.display_name || "";
 }
@@ -3715,11 +3717,22 @@ editProfilePictureForm?.addEventListener("submit", async event => {
   button.textContent = "Saving...";
 
   try {
+    const token = localStorage.getItem("acumenfx_session");
+    if (!token) {
+      accountMessage(form, "Your session has expired. Please sign in again.");
+      openAccountPage("signin");
+      return;
+    }
+
     const picture = await resizeProfilePicture(file);
+    const result = await accountRequest("/api/me/profile-picture", {
+      profile_picture: picture
+    }, token);
     localStorage.setItem(profilePictureKey(username), picture);
     renderProfileAvatar(
       document.getElementById("profile-username").textContent,
-      username
+      username,
+      result.user.profile_picture
     );
     accountMessage(form, "Profile picture updated.", true);
   } catch (error) {

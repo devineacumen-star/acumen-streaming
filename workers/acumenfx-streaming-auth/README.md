@@ -86,6 +86,7 @@ checks. It uses PBKDF2 password hashes and stores session token hashes in D1.
 Authenticated account-management endpoints:
 
 - `POST /api/me/display-name`
+- `POST /api/me/profile-picture`
 - `POST /api/me/username`
 - `POST /api/me/email`
 - `POST /api/me/password`
