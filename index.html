@@ -1578,9 +1578,9 @@ const PLAYER_CONFIG = {
   embedSu: {
     name: "Src2",
     movieUrl: id =>
-      `https://vidsrc.sh/embed/movie?tmdb=${encodeURIComponent(id)}`,
+      `https://vidcore.org/embed/movie/${encodeURIComponent(id)}`,
     tvUrl: (id, season, episode) =>
-      `https://vidsrc.sh/embed/tv?tmdb=${encodeURIComponent(id)}&season=${season}&episode=${episode}`
+      `https://vidcore.org/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
   }
 };
 
