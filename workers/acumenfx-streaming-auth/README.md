@@ -40,8 +40,9 @@ binding while the key is corrected.
 
 ## Database migration
 
-The additive migration in `migrations/0001_add_display_name.sql` adds a nullable
-`display_name` column to `users`. It does not delete or rewrite user records.
+The additive migrations add a nullable `display_name` column to `users` and a
+per-user `user_library` table for favorites and continue-watching history. They
+do not delete or rewrite existing user records.
 
 Validate the migration against an isolated local D1 database:
 
@@ -88,6 +89,11 @@ Authenticated account-management endpoints:
 - `POST /api/me/username`
 - `POST /api/me/email`
 - `POST /api/me/password`
+
+Authenticated personal-library endpoints:
+
+- `GET /api/library`
+- `POST /api/library`
 
 Username, email, and password changes require the account's current password.
 Email changes send a verification code to the new address and invalidate

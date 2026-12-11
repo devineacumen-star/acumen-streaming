@@ -686,6 +686,111 @@ async function profile(request, env) {
   }
 }
 
+function normalizeLibraryArray(value, limit = null) {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const list = limit === null ? value : value.slice(0, limit);
+  return list.every(item => item && typeof item === "object" && !Array.isArray(item))
+    ? list
+    : null;
+}
+
+async function library(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    if (request.method === "GET") {
+      const row = await env.DB.prepare(`
+        SELECT watchlist, history
+        FROM user_library
+        WHERE user_id = ?
+        LIMIT 1
+      `).bind(user.id).first();
+
+      let watchlist = [];
+      let history = [];
+
+      if (row) {
+        try {
+          watchlist = normalizeLibraryArray(JSON.parse(row.watchlist));
+          history = normalizeLibraryArray(JSON.parse(row.history), 30);
+        } catch {
+          return json({
+            success: false,
+            message: "Your saved library could not be read."
+          }, 500);
+        }
+
+        if (!watchlist || !history) {
+          return json({
+            success: false,
+            message: "Your saved library format is invalid."
+          }, 500);
+        }
+      }
+
+      return json({
+        success: true,
+        library: { watchlist, history }
+      });
+    }
+
+    let data;
+    try {
+      data = await request.json();
+    } catch {
+      return json({
+        success: false,
+        message: "The saved library payload is invalid."
+      }, 400);
+    }
+
+    const watchlist = normalizeLibraryArray(data?.watchlist);
+    const history = normalizeLibraryArray(data?.history, 30);
+
+    if (!watchlist || !history) {
+      return json({
+        success: false,
+        message: "The saved library must contain watchlist and history arrays."
+      }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(`
+      INSERT INTO user_library (user_id, watchlist, history, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(user_id) DO UPDATE SET
+        watchlist = excluded.watchlist,
+        history = excluded.history,
+        updated_at = excluded.updated_at
+    `).bind(
+      user.id,
+      JSON.stringify(watchlist),
+      JSON.stringify(history),
+      now
+    ).run();
+
+    return json({
+      success: true,
+      library: { watchlist, history }
+    });
+  } catch {
+    return json({
+      success: false,
+      message: "Your saved library could not be loaded or updated."
+    }, 500);
+  }
+}
+
 function sanitizeDisplayName(value) {
   if (value === null) {
     return { valid: true, value: null };
@@ -1281,6 +1386,10 @@ export default {
 
     if ((path === "/api/me" || path === "/api/profile") && request.method === "GET") {
       return profile(request, env);
+    }
+
+    if (path === "/api/library" && ["GET", "POST"].includes(request.method)) {
+      return library(request, env);
     }
 
     if (path === "/api/me/display-name" && request.method === "POST") {

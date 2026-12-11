@@ -772,6 +772,95 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border-color: var(--accent);
 }
 
+.hero-meta {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.hero-year {
+  border: 1px solid #ffffff18;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--ink);
+}
+
+.hero-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.catalog-loading {
+  text-align: center;
+  margin: 22px 0;
+}
+
+.catalog-status {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+.season-heading {
+  font-size: 15px;
+  margin: 20px 0 8px;
+}
+
+.player-title {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.detail-section-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 18px 0 10px;
+}
+
+.detail-section-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.cast-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.football-page-title {
+  font-family: Georgia, serif;
+  font-size: 30px;
+}
+
+.football-match-title {
+  margin-top: 20px;
+}
+
+.football-scoreboard {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  margin: 24px 0;
+}
+
+.football-score {
+  font-size: 24px;
+  font-weight: 900;
+}
+
+.football-player-wrap {
+  margin: 16px 0;
+}
+
+.football-player-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 12px;
+}
+
 </style>
 </head>
 
@@ -779,7 +868,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <header class="hdr">
   <a class="logo" href="#" id="go-home">
     <svg class="logo-symbol" viewBox="0 0 100 100"
-      aria-label="AcumenFx symbol">
+      role="img" aria-label="AcumenFx symbol">
       <path d="M8 85 L43 13 Q48 3 55 13 L88 85 L68 85 L49 43 L28 85 Z"
         fill="#1685ed"/>
       <path d="M15 85 L55 85 L90 54 Q75 56 59 68 L15 85"
@@ -847,15 +936,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <section id="hero" class="hero">
-  <img id="hero-img" alt="">
+  <img id="hero-img"
+    src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+    alt="">
   <div class="hero-body">
-    <div style="font-size:10px;color:var(--muted)">
-      <b id="hero-year" style="border:1px solid #ffffff18;padding:2px 6px;border-radius:4px;color:var(--ink)">2026</b>
+    <div class="hero-meta">
+      <b id="hero-year" class="hero-year">2026</b>
       <span id="hero-rate">★ 6.6</span> <span id="hero-kind">FEATURED FILM</span>
     </div>
     <h1 id="hero-title">Loading…</h1>
     <p id="hero-overview">Connecting…</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <div class="hero-actions">
       <button id="hero-play" class="btn btn-primary" type="button">▶ View Details</button>
       <button id="hero-details" class="btn btn-ghost" type="button">ⓘ Details</button>
       <button id="hero-save" class="btn btn-ghost" type="button">♡ Add to My List</button>
@@ -864,7 +955,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
 <div class="wrap" id="catalog-wrap">
-  <div class="mode-bar" aria-label="Browse media">
+  <div class="mode-bar" role="group" aria-label="Browse media">
     <button class="mode-btn" data-mode="all" aria-pressed="true" type="button">Discover</button>
     <button class="mode-btn" data-mode="movie" aria-pressed="false" type="button">Movies</button>
     <button class="mode-btn" data-mode="tv" aria-pressed="false" type="button">TV Series</button>
@@ -889,11 +980,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div id="rail-popular" class="rail"></div>
   </section>
   <section class="section" id="section-action">
-    <div class="sec-head"><div><h2 class="sec-title">Action & Adventure</h2></div></div>
+    <div class="sec-head"><div>    <h2 class="sec-title">Action &amp; Adventure</h2></div></div>
     <div id="rail-action" class="rail"></div>
   </section>
   <section class="section" id="section-thriller">
-    <div class="sec-head"><div><h2 class="sec-title">Thrillers & Crime</h2></div></div>
+    <div class="sec-head"><div>    <h2 class="sec-title">Thrillers &amp; Crime</h2></div></div>
     <div id="rail-thriller" class="rail"></div>
   </section>
   <section class="section" id="section-comedy">
@@ -901,18 +992,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div id="rail-comedy" class="rail"></div>
   </section>
   <section class="section" id="section-scifi">
-    <div class="sec-head"><div><h2 class="sec-title">Sci-Fi & Fantasy</h2></div></div>
+    <div class="sec-head"><div>    <h2 class="sec-title">Sci-Fi &amp; Fantasy</h2></div></div>
     <div id="rail-scifi" class="rail"></div>
   </section>
 
-  <div style="text-align:center;margin:22px 0">
+  <div class="catalog-loading">
     <button id="load-more" class="btn btn-ghost" type="button" hidden>Load more</button>
-    <p id="status" role="status" style="color:var(--muted);font-size:12px;margin-top:10px">Loading…</p>
+    <p id="status" role="status" class="catalog-status">Loading…</p>
   </div>
 </div>
 
 <section id="detail-page" hidden>
-  <div class="detail-hero"><img id="d-backdrop" alt=""></div>
+  <div class="detail-hero"><img id="d-backdrop"
+    src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+    alt=""></div>
   <div class="detail-body">
     <div>
       <div class="kicker">
@@ -935,7 +1028,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
 
      <section id="seasons-section" hidden>
-  <h3 style="font-size:15px;margin:20px 0 8px">Seasons & Episodes</h3>
+  <h3 class="season-heading">Seasons &amp; Episodes</h3>
   <p class="note">Choose a season and episode. Press Play Episode when you're ready to watch.</p>
 
   <div class="season-picker">
@@ -951,9 +1044,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
 
   <div id="episode-details" class="episode-preview" hidden>
-    <img id="selected-episode-image" class="episode-thumb" alt="">
+    <img id="selected-episode-image" class="episode-thumb"
+      src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+      alt="">
     <div>
-      <h4 id="selected-episode-title"></h4>
+      <h4 id="selected-episode-title">Episode title</h4>
       <p id="selected-episode-meta" class="episode-meta"></p>
       <p id="selected-episode-overview" class="note"></p>
       <button id="play-selected-episode" class="btn btn-primary" type="button">
@@ -966,8 +1061,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 </section>
 
       <div id="player-wrap" hidden>
-        <h3 id="player-title" style="font-size:14px;margin:0 0 8px">Player</h3>
-        <div class="player-toolbar" aria-label="Video player options">
+        <h3 id="player-title" class="player-title">Player</h3>
+        <div class="player-toolbar" role="group"
+          aria-label="Video player options">
           <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">VidSrc</button>
           <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false" disabled>Incoming soon </button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
@@ -978,14 +1074,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
     </div>
 
     <div>
-      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
-        <h3 style="margin:0;font-size:15px">Cast & Characters
-          <small id="cast-count" style="color:var(--muted);font-weight:400">Cast information</small>
+      <div class="detail-section-head">
+        <h3 class="detail-section-title">Cast &amp; Characters
+          <small id="cast-count" class="cast-count">Cast information</small>
         </h3>
       </div>
       <div id="cast-rail" class="cast-rail"></div>
-      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
-        <h3 style="margin:0;font-size:15px">More Like This</h3>
+      <div class="detail-section-head">
+        <h3 class="detail-section-title">More Like This</h3>
       </div>
       <div id="more-rail" class="rail"></div>
     </div>
@@ -997,7 +1093,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section id="football-page" hidden>
   <div class="wrap">
     <div class="section">
-      <h1 style="font-family:Georgia,serif;font-size:30px">
+      <h1 class="football-page-title">
         Football Matches
       </h1>
       <p class="note">
@@ -1008,7 +1104,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </p>
     </div>
 
-    <div class="mode-bar" aria-label="Football match filters">
+    <div class="mode-bar" role="group" aria-label="Football match filters">
       <button class="mode-btn football-filter"
         data-football-filter="all" aria-pressed="true" type="button">
         All Matches
@@ -1038,28 +1134,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
         ← Back to matches
       </button>
 
-      <h2 id="football-match-title" class="sec-title"
-        style="margin-top:20px">Match details</h2>
+      <h2 id="football-match-title"
+        class="sec-title football-match-title">Match details</h2>
 
       <p id="football-match-meta" class="note"></p>
 
-      <div style="display:grid;grid-template-columns:1fr auto 1fr;
-        align-items:center;gap:12px;text-align:center;margin:24px 0">
+      <div class="football-scoreboard">
         <strong id="football-home-team">Home team</strong>
         <span id="football-match-score"
-          style="font-size:24px;font-weight:900">- : -</span>
+          class="football-score">- : -</span>
         <strong id="football-away-team">Away team</strong>
       </div>
 
       <p id="football-match-venue" class="note"></p>
       <p id="football-match-detail-status" class="note"></p>
-      <div id="embed-sportex-player-wrap" hidden style="margin:16px 0;">
+      <div id="embed-sportex-player-wrap" class="football-player-wrap" hidden>
   <iframe
     id="embed-sportex-player"
     title="Football live stream"
     allow="autoplay; fullscreen; picture-in-picture"
     allowfullscreen
-    style="width:100%; aspect-ratio:16/9; border:0; border-radius:12px;">
+    class="football-player-frame">
   </iframe>
 </div>
       <div id="football-watch-links" class="mode-bar"></div>
@@ -1073,11 +1168,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <form id="signin-form">
     <label for="signin-identity">Username or Email</label>
     <input id="signin-identity" name="identity"
-      type="text" placeholder="Username or email" required>
+      type="text" autocomplete="username"
+      placeholder="Username or email" required>
 
     <label for="signin-password">Password</label>
     <input id="signin-password" name="password"
-      type="password" placeholder="Your password" required>
+      type="password" autocomplete="current-password"
+      placeholder="Your password" required>
 
     <button class="btn btn-primary" type="submit">
       Sign In
@@ -1098,15 +1195,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <form id="signup-form">
     <label for="signup-username">Username</label>
     <input id="signup-username" name="username"
-      type="text" placeholder="Choose a username" required>
+      type="text" autocomplete="username"
+      placeholder="Choose a username" required>
 
     <label for="signup-email">Email Address</label>
     <input id="signup-email" name="email"
-      type="email" placeholder="Enter your email" required>
+      type="email" autocomplete="email"
+      placeholder="Enter your email" required>
 
     <label for="signup-password">Password</label>
     <input id="signup-password" name="password"
-      type="password" placeholder="Create a password"
+      type="password" autocomplete="new-password"
+      placeholder="Create a password"
       minlength="8" required>
 
     <button class="btn btn-primary" type="submit">
@@ -1153,7 +1253,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   <form id="forgot-form">
     <label for="forgot-email">Email Address</label>
-    <input id="forgot-email" type="email"
+    <input id="forgot-email" type="email" autocomplete="email"
       placeholder="Enter your registered email" required>
 
     <button class="btn btn-primary" type="submit">
@@ -1168,7 +1268,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   <form id="reset-form">
     <label for="reset-email">Email Address</label>
-    <input id="reset-email" type="email"
+    <input id="reset-email" type="email" autocomplete="email"
       placeholder="Your email address" required>
 
     <label for="reset-code">Reset Code</label>
@@ -1177,7 +1277,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       placeholder="000000" required>
 
     <label for="new-password">New Password</label>
-    <input id="new-password" type="password"
+    <input id="new-password" type="password" autocomplete="new-password"
       minlength="8" placeholder="New password" required>
 
     <button class="btn btn-primary" type="submit">
@@ -1190,7 +1290,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <h2>My Profile</h2>
 
   <div class="profile-card">
-    <div class="profile-avatar" aria-label="Profile picture">A</div>
+    <div class="profile-avatar" role="img"
+      aria-label="Profile picture">A</div>
 
     <h3 id="profile-username">Username</h3>
     <p id="profile-registered-username">Username: </p>
@@ -1369,8 +1470,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 const apiBase = "https://acumenfx-tmdb.devineacumen.workers.dev";
 const imageBase = "https://image.tmdb.org/t/p";
-const WL = "acumenfx-tmdb-watchlist";
-const HIST = "acumenfx-history";
 
 const PLAYER_CONFIG = {
   vidsrc: {
@@ -1388,8 +1487,9 @@ const PLAYER_CONFIG = {
 
 const $ = selector => document.querySelector(selector);
 
-let saved = readSaved();
-let historyList = readHistory();
+let saved = new Map();
+let historyList = [];
+let librarySaveQueue = Promise.resolve();
 let currentDetail = null;
 let currentType = "movie";
 let browseMode = "all";
@@ -1419,27 +1519,40 @@ const hero = {
 
 /* ---------- Local storage ---------- */
 
-function readSaved() {
+function readSaved(list = []) {
   try {
-    const list = JSON.parse(localStorage.getItem(WL) || "[]");
+    if (!Array.isArray(list)) return new Map();
     return new Map(list.filter(x => x && x.id)
       .map(x => [`${x.media_type || "movie"}:${Number(x.id)}`, x]));
   } catch { return new Map(); }
 }
-function readHistory() {
+function readHistory(list = []) {
   try {
-    const list = JSON.parse(localStorage.getItem(HIST) || "[]");
     return Array.isArray(list) ? list : [];
   } catch { return []; }
 }
+function queueLibrarySave() {
+  const token = localStorage.getItem("acumenfx_session");
+  if (!token) return;
+
+  const snapshot = {
+    watchlist: [...saved.values()],
+    history: historyList.slice(0, 30)
+  };
+
+  librarySaveQueue = librarySaveQueue
+    .catch(() => {})
+    .then(() => accountRequest("/api/library", snapshot, token));
+  librarySaveQueue.catch(error => {
+    console.error("Saved library could not be updated:", error);
+  });
+}
 function persistSaved() {
-  try { localStorage.setItem(WL, JSON.stringify([...saved.values()])); }
-  catch (e) { console.warn("Could not save My List", e); }
+  queueLibrarySave();
   updateCounts();
 }
 function persistHistory() {
-  try { localStorage.setItem(HIST, JSON.stringify(historyList.slice(0, 30))); }
-  catch (e) { console.warn("Could not save history", e); }
+  queueLibrarySave();
 }
 function updateCounts() {
   $("#list-count").textContent = saved.size;
@@ -2290,9 +2403,13 @@ async function requireVerifiedPlaybackAccount() {
 
     return true;
   } catch (error) {
-    localStorage.removeItem("acumenfx_session");
+    if (error.status === 401) {
+      localStorage.removeItem("acumenfx_session");
+    }
     openPlayerMessage(
-      "Could not verify your account. Sign in again before playback."
+      error.status === 401
+        ? "Could not verify your account. Sign in again before playback."
+        : "Account verification is temporarily unavailable. Please try again."
     );
     return false;
   }
@@ -2404,6 +2521,11 @@ $("#player-fullscreen").addEventListener("click", async () => {
 /* ---------- Watchlist and history ---------- */
 
 function toggleSave(id, type = currentType) {
+  if (!localStorage.getItem("acumenfx_session")) {
+    openAccountPage("signin");
+    return;
+  }
+
   const key = mediaKey(type,id);
   const item = (type === "tv" ? allTV : allMovies)
     .find(entry => Number(entry.id) === Number(id)) ||
@@ -2437,6 +2559,8 @@ function updateDetailSave(id,type) {
   button.className = exists ? "btn btn-accent saved" : "btn btn-ghost";
 }
 function addToHistory(item) {
+  if (!localStorage.getItem("acumenfx_session")) return;
+
   const entry = {
     ...item,
     media_type: itemType(item),
@@ -3201,7 +3325,9 @@ async function accountRequest(path, data = null, token = null) {
   const result = await response.json();
 
   if (!response.ok || !result.success) {
-    throw new Error(result.message || "Something went wrong.");
+    const error = new Error(result.message || "Something went wrong.");
+    error.status = response.status;
+    throw error;
   }
 
   return result;
@@ -3450,6 +3576,27 @@ function renderAccountProfile(user) {
     user.display_name || "";
 }
 
+function clearAccountLibrary() {
+  saved = new Map();
+  historyList = [];
+  updateCounts();
+  refreshSavedCards();
+}
+
+async function loadAccountLibrary() {
+  const token = localStorage.getItem("acumenfx_session");
+  if (!token) {
+    clearAccountLibrary();
+    return;
+  }
+
+  const result = await accountRequest("/api/library", null, token);
+  saved = readSaved(result.library?.watchlist);
+  historyList = readHistory(result.library?.history);
+  updateCounts();
+  refreshSavedCards();
+}
+
 function updateAccountNavigation(isSignedIn) {
   ["signin", "signup"].forEach(name => {
     const button = document.querySelector(`[data-nav="${name}"]`);
@@ -3467,16 +3614,27 @@ async function loadAccountProfile() {
     return;
   }
 
+  let result;
   try {
-    const result = await accountRequest("/api/me", null, token);
-    renderAccountProfile(result.user);
-    updateAccountNavigation(true);
-
+    result = await accountRequest("/api/me", null, token);
   } catch (error) {
-    localStorage.removeItem("acumenfx_session");
-    updateAccountNavigation(false);
-    openAccountPage("signin");
+    if (error.status === 401) {
+      localStorage.removeItem("acumenfx_session");
+      updateAccountNavigation(false);
+      openAccountPage("signin");
+    }
     throw error;
+  }
+
+  renderAccountProfile(result.user);
+  updateAccountNavigation(true);
+
+  try {
+    await loadAccountLibrary();
+  } catch (error) {
+    console.warn("Saved library could not be loaded:", error);
+    $("#status").textContent =
+      "Signed in, but your saved library could not be loaded.";
   }
 }
 
@@ -3509,6 +3667,7 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
     console.error("Sign-out request failed:", error);
   } finally {
     localStorage.removeItem("acumenfx_session");
+    clearAccountLibrary();
     updateAccountNavigation(false);
     stopPlayer();
     closeFootballPlayer();
@@ -3841,7 +4000,9 @@ async function restoreAccountSession() {
       goHome();
     }
   } catch (error) {
-    localStorage.removeItem("acumenfx_session");
+    if (error.status === 401) {
+      localStorage.removeItem("acumenfx_session");
+    }
     updateAccountNavigation(false);
     console.warn("Saved session could not be restored:", error.message);
   }
