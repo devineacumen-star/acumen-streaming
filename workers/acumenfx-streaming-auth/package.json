@@ -2,12 +2,10 @@
   "name": "acumenfx-streaming-auth",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "start": "wrangler dev",
-    "test": "node --test"
+    "start": "wrangler dev"
   },
   "devDependencies": {
     "wrangler": "^4.173.1"

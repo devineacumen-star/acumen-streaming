@@ -1,6 +1,6 @@
 
 const SITE_ORIGIN = "https://acumen-74p.pages.dev";
-const PASSWORD_ITERATIONS = 210000;
+const PASSWORD_ITERATIONS = 100000;
 const SESSION_DAYS = 30;
 const CODE_MINUTES = 10;
 
@@ -8,7 +8,7 @@ function corsHeaders() {
   return {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": SITE_ORIGIN,
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Vary": "Origin"
   };
@@ -194,10 +194,6 @@ async function checkRateLimit(request, env, action, limit = 5) {
   return bumpRateLimit(env, action + ":" + await sha256(ip), limit);
 }
 
-async function checkEmailRateLimit(env, action, email, limit = 5) {
-  return bumpRateLimit(env, action + ":email:" + await sha256(email), limit);
-}
-
 async function sendEmail(env, to, subject, message) {
   if (!env.RESEND_API_KEY) {
     console.error("email: RESEND_API_KEY is not configured on this Worker");
@@ -321,13 +317,6 @@ async function register(request, env) {
       }, 429);
     }
 
-    if (!await checkEmailRateLimit(env, "register", email, 3)) {
-      return json({
-        success: false,
-        message: "Too many registration attempts for this email. Please try again later."
-      }, 429);
-    }
-
     const existing = await env.DB.prepare(
       "SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1"
     ).bind(username, email).first();
@@ -413,13 +402,6 @@ async function verifyEmail(request, env) {
       return json({
         success: false,
         message: "Too many verification attempts. Please try again later."
-      }, 429);
-    }
-
-    if (!await checkEmailRateLimit(env, "verify", email, 10)) {
-      return json({
-        success: false,
-        message: "Too many verification attempts for this email. Please try again later."
       }, 429);
     }
 
@@ -510,13 +492,6 @@ async function resendVerification(request, env) {
       return json({
         success: false,
         message: "Too many requests. Please try again later."
-      }, 429);
-    }
-
-    if (!await checkEmailRateLimit(env, "resend", email, 3)) {
-      return json({
-        success: false,
-        message: "Too many verification requests for this email. Please try again later."
       }, 429);
     }
 
@@ -662,7 +637,6 @@ async function getSessionUser(request, env) {
       users.email,
       users.password_hash,
       users.display_name,
-      users.profile_picture,
       users.email_verified,
       users.created_at,
       users.updated_at
@@ -682,7 +656,6 @@ function publicProfile(user) {
     username: user.username,
     email: user.email,
     display_name: user.display_name || null,
-    profile_picture: user.profile_picture || null,
     email_verified: user.email_verified === 1,
     created_at: user.created_at,
     updated_at: user.updated_at
@@ -709,69 +682,6 @@ async function profile(request, env) {
     return json({
       success: false,
       message: "Your profile could not be loaded."
-    }, 500);
-  }
-}
-
-async function listSessions(request, env) {
-  try {
-    const user = await getSessionUser(request, env);
-
-    if (!user) {
-      return json({
-        success: false,
-        message: "Your session is invalid or expired. Please sign in again."
-      }, 401);
-    }
-
-    const token = getBearerToken(request);
-    const currentTokenHash = token ? await sha256(token) : null;
-    const rows = await env.DB.prepare(`
-      SELECT id, created_at, expires_at
-      FROM sessions
-      WHERE user_id = ? AND expires_at > ?
-      ORDER BY created_at DESC
-    `).bind(user.id, Math.floor(Date.now() / 1000)).all();
-
-    return json({
-      success: true,
-      sessions: (rows.results || []).map(session => ({
-        created_at: session.created_at,
-        expires_at: session.expires_at,
-        current: session.id === currentTokenHash
-      }))
-    });
-  } catch {
-    return json({
-      success: false,
-      message: "Your sign-in sessions could not be loaded."
-    }, 500);
-  }
-}
-
-async function logoutAll(request, env) {
-  try {
-    const user = await getSessionUser(request, env);
-
-    if (!user) {
-      return json({
-        success: false,
-        message: "Your session is invalid or expired. Please sign in again."
-      }, 401);
-    }
-
-    await env.DB.prepare(
-      "DELETE FROM sessions WHERE user_id = ?"
-    ).bind(user.id).run();
-
-    return json({
-      success: true,
-      message: "You have been signed out on every device."
-    });
-  } catch {
-    return json({
-      success: false,
-      message: "All sessions could not be ended."
     }, 500);
   }
 }
@@ -949,7 +859,6 @@ async function updateDisplayName(request, env) {
         username,
         email,
         display_name,
-        profile_picture,
         email_verified,
         created_at,
         updated_at
@@ -974,94 +883,6 @@ async function updateDisplayName(request, env) {
     return json({
       success: false,
       message: "Your profile could not be updated."
-    }, 500);
-  }
-}
-
-function sanitizeProfilePicture(value) {
-  if (value === null) {
-    return null;
-  }
-
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  if (value.length > 750000 ||
-      !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-    return undefined;
-  }
-
-  return value;
-}
-
-async function updateProfilePicture(request, env) {
-  const body = await readBody(request);
-
-  if (!body || !Object.prototype.hasOwnProperty.call(body, "profile_picture")) {
-    return json({
-      success: false,
-      message: "Choose a profile picture first."
-    }, 400);
-  }
-
-  const profilePicture = sanitizeProfilePicture(body.profile_picture);
-
-  if (profilePicture === undefined) {
-    return json({
-      success: false,
-      message: "Use a valid JPG, PNG or WebP profile picture."
-    }, 400);
-  }
-
-  try {
-    const user = await getSessionUser(request, env);
-
-    if (!user) {
-      return json({
-        success: false,
-        message: "Your session is invalid or expired. Please sign in again."
-      }, 401);
-    }
-
-    const now = Math.floor(Date.now() / 1000);
-
-    await env.DB.prepare(`
-      UPDATE users
-      SET profile_picture = ?, updated_at = ?
-      WHERE id = ?
-    `).bind(profilePicture, now, user.id).run();
-
-    const updatedUser = await env.DB.prepare(`
-      SELECT
-        id,
-        username,
-        email,
-        display_name,
-        profile_picture,
-        email_verified,
-        created_at,
-        updated_at
-      FROM users
-      WHERE id = ?
-    `).bind(user.id).first();
-
-    if (!updatedUser) {
-      return json({
-        success: false,
-        message: "Your profile picture could not be saved."
-      }, 500);
-    }
-
-    return json({
-      success: true,
-      message: "Your profile picture has been updated.",
-      user: publicProfile(updatedUser)
-    });
-  } catch {
-    return json({
-      success: false,
-      message: "Your profile picture could not be saved."
     }, 500);
   }
 }
@@ -1126,8 +947,8 @@ async function updateUsername(request, env) {
     ).bind(username, now, user.id).run();
 
     const updatedUser = await env.DB.prepare(`
-      SELECT id, username, email, display_name, profile_picture,
-        email_verified, created_at, updated_at
+      SELECT id, username, email, display_name, email_verified,
+        created_at, updated_at
       FROM users
       WHERE id = ?
     `).bind(user.id).first();
@@ -1142,60 +963,6 @@ async function updateUsername(request, env) {
     return json({
       success: false,
       message: "Your username could not be updated."
-    }, 500);
-  }
-}
-
-async function deleteAccount(request, env) {
-  const body = await readBody(request);
-  const currentPassword = String(body?.current_password || "");
-
-  if (!currentPassword || currentPassword.length > 128) {
-    return json({
-      success: false,
-      message: "Enter your current password to delete your account."
-    }, 400);
-  }
-
-  try {
-    if (!await checkRateLimit(request, env, "delete-account", 3)) {
-      return json({
-        success: false,
-        message: "Too many account deletion attempts. Please try again later."
-      }, 429);
-    }
-
-    const user = await getSessionUser(request, env);
-
-    if (!user) {
-      return json({
-        success: false,
-        message: "Your session is invalid or expired. Please sign in again."
-      }, 401);
-    }
-
-    if (!await checkPassword(currentPassword, user.password_hash)) {
-      return json({
-        success: false,
-        message: "Your current password is incorrect."
-      }, 401);
-    }
-
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM user_library WHERE user_id = ?").bind(user.id),
-      env.DB.prepare("DELETE FROM verification_codes WHERE user_id = ?").bind(user.id),
-      env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
-      env.DB.prepare("DELETE FROM users WHERE id = ?").bind(user.id)
-    ]);
-
-    return json({
-      success: true,
-      message: "Your account and saved data have been permanently deleted."
-    });
-  } catch {
-    return json({
-      success: false,
-      message: "Your account could not be deleted."
     }, 500);
   }
 }
@@ -1227,13 +994,6 @@ async function updateEmail(request, env) {
       return json({
         success: false,
         message: "Too many email change attempts. Please try again later."
-      }, 429);
-    }
-
-    if (!await checkEmailRateLimit(env, "change-email", email, 3)) {
-      return json({
-        success: false,
-        message: "Too many email change attempts for this address. Please try again later."
       }, 429);
     }
 
@@ -1428,13 +1188,6 @@ async function forgotPassword(request, env) {
       }, 429);
     }
 
-    if (!await checkEmailRateLimit(env, "forgot", email, 3)) {
-      return json({
-        success: false,
-        message: "Too many requests for this email. Please try again later."
-      }, 429);
-    }
-
     // Second limit keyed on the submitted address, applied before the account
     // lookup so registered and unregistered addresses behave identically.
     if (!await bumpRateLimit(env, "forgot-email:" + await sha256(email), 3)) {
@@ -1522,13 +1275,6 @@ async function resetPassword(request, env) {
       }, 429);
     }
 
-    if (!await checkEmailRateLimit(env, "reset", email, 10)) {
-      return json({
-        success: false,
-        message: "Too many reset attempts for this email. Please try again later."
-      }, 429);
-    }
-
     const user = await env.DB.prepare(
       "SELECT id FROM users WHERE email = ?"
     ).bind(email).first();
@@ -1608,13 +1354,7 @@ export default {
 
     if (path === "/api/health" && request.method === "GET") {
       try {
-        const now = Math.floor(Date.now() / 1000);
-        await env.DB.batch([
-          env.DB.prepare("SELECT 1 AS ok"),
-          env.DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
-          env.DB.prepare("DELETE FROM verification_codes WHERE expires_at <= ?").bind(now),
-          env.DB.prepare("DELETE FROM auth_rate_limits WHERE expires_at <= ?").bind(now)
-        ]);
+        await env.DB.prepare("SELECT 1 AS ok").first();
 
         return json({
           success: true,
@@ -1648,20 +1388,12 @@ export default {
       return profile(request, env);
     }
 
-    if (path === "/api/sessions" && request.method === "GET") {
-      return listSessions(request, env);
-    }
-
     if (path === "/api/library" && ["GET", "POST"].includes(request.method)) {
       return library(request, env);
     }
 
     if (path === "/api/me/display-name" && request.method === "POST") {
       return updateDisplayName(request, env);
-    }
-
-    if (path === "/api/me/profile-picture" && request.method === "POST") {
-      return updateProfilePicture(request, env);
     }
 
     if (path === "/api/me/username" && request.method === "POST") {
@@ -1676,16 +1408,8 @@ export default {
       return updatePassword(request, env);
     }
 
-    if (path === "/api/me" && request.method === "DELETE") {
-      return deleteAccount(request, env);
-    }
-
     if (path === "/api/logout" && request.method === "POST") {
       return logout(request, env);
-    }
-
-    if (path === "/api/logout-all" && request.method === "POST") {
-      return logoutAll(request, env);
     }
 
     if (path === "/api/forgot" && request.method === "POST") {

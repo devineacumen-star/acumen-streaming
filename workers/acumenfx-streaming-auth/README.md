@@ -40,9 +40,9 @@ binding while the key is corrected.
 
 ## Database migration
 
-The additive migrations add nullable profile fields to `users` and a per-user
-`user_library` table for favorites and continue-watching history. They do not
-delete or rewrite existing user records.
+The additive migrations add a nullable `display_name` column to `users` and a
+per-user `user_library` table for favorites and continue-watching history. They
+do not delete or rewrite existing user records.
 
 Validate the migration against an isolated local D1 database:
 
@@ -86,7 +86,6 @@ checks. It uses PBKDF2 password hashes and stores session token hashes in D1.
 Authenticated account-management endpoints:
 
 - `POST /api/me/display-name`
-- `POST /api/me/profile-picture`
 - `POST /api/me/username`
 - `POST /api/me/email`
 - `POST /api/me/password`

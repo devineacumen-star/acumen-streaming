@@ -1,3 +1,716 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070a0a">
+<title>AcumenFx | Open Film Library</title>
+
+<style>
+:root{
+  --bg:#070a0a;--card:#141c18;--panel:#101514;
+  --line:#ffffff14;--line2:#2a3a32;--ink:#eef2ee;
+  --muted:#8fa098;--accent:#ffb08d;--accent2:#ed765f;
+  color-scheme:dark;font-family:ui-monospace,Menlo,monospace
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink)}
+[hidden]{display:none!important}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+.hdr{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;
+  gap:10px;height:54px;padding:0 14px;background:rgba(7,10,10,.94);
+  backdrop-filter:blur(14px);border-bottom:1px solid var(--line)
+}
+.logo{font-weight:900;display:flex;align-items:center;gap:8px;
+  color:var(--ink);text-decoration:none;white-space:nowrap}
+.logo i{width:26px;height:26px;display:grid;place-items:center;
+  border-radius:6px;background:var(--accent);color:#111;font-style:normal}
+.search{margin-left:auto;position:relative;width:42vw;max-width:260px}
+.search input{width:100%;height:36px;border:1px solid var(--line);
+  border-radius:9px;background:#ffffff08;padding:0 10px 0 32px;
+  color:var(--ink);font-size:12px}
+.search svg{position:absolute;left:10px;top:50%;
+  transform:translateY(-50%);width:16px;height:16px;color:var(--muted)}
+.icon-btn{height:36px;display:flex;align-items:center;justify-content:center;
+  gap:5px;border:1px solid var(--line);border-radius:9px;
+  background:#ffffff08;color:var(--muted);padding:0 9px}
+#list-count{background:var(--accent);color:#111;min-width:16px;height:16px;
+  border-radius:999px;display:inline-grid;place-items:center;font-size:10px;font-weight:900}
+.search{
+  z-index:50;
+}
+
+.search input{
+  padding-right:10px;
+}
+
+.search-suggestions{
+  position:absolute;
+  top:calc(100% + 8px);
+  left:0;
+  right:0;
+  z-index:100;
+  max-height:360px;
+  overflow-y:auto;
+  background:#101514;
+  border:1px solid #2a3a32;
+  border-radius:10px;
+  box-shadow:0 12px 30px #0009;
+}
+
+.search-suggestion{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:9px;
+  border:0;
+  border-bottom:1px solid #ffffff12;
+  background:transparent;
+  color:var(--ink);
+  text-align:left;
+  cursor:pointer;
+}
+
+.search-suggestion:last-child{
+  border-bottom:0;
+}
+
+.search-suggestion:hover,
+.search-suggestion:focus-visible{
+  background:#ffffff10;
+  outline:none;
+}
+
+.search-suggestion img{
+  width:42px;
+  height:60px;
+  flex:0 0 42px;
+  object-fit:cover;
+  border-radius:5px;
+  background:var(--card);
+}
+
+.search-suggestion-info{
+  min-width:0;
+}
+
+.search-suggestion-title{
+  display:block;
+  font-size:11px;
+  font-weight:800;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+
+.search-suggestion-meta{
+  display:block;
+  margin-top:4px;
+  color:var(--muted);
+  font-size:10px;
+}
+
+.search-suggestion-message{
+  padding:12px;
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.5;
+}
+
+@media(max-width:430px){
+  .search{
+    width:min(43vw,220px);
+  }
+
+  .search-suggestions{
+    position:fixed;
+    top:60px;
+    left:8px;
+    right:8px;
+    max-height:55vh;
+  }
+}
+
+.hero{
+  position:relative;
+  height:clamp(300px, 38vw, 450px);
+  min-height:300px;
+  max-height:450px;
+  display:flex;
+  align-items:flex-end;
+  overflow:hidden;
+  background:#111;
+  border-bottom:1px solid var(--line)
+}
+
+@media(max-width:600px){
+  .hero{
+    height:340px;
+    min-height:340px;
+    max-height:340px;
+  }
+
+  .hero-body{
+    padding:14px 12px 18px;
+  }
+
+  .hero p{
+    -webkit-line-clamp:2;
+  }
+}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero:after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,#070a0a00 10%,#070a0a 92%),
+  linear-gradient(90deg,#070a0a 10%,#070a0a00 75%)}
+.hero-body{position:relative;z-index:1;padding:18px 14px 22px;
+  max-width:1280px;margin:0 auto;width:100%}
+.hero h1{margin:6px 0 8px;font-family:Georgia,serif;
+  font-size:clamp(28px,7vw,42px);line-height:1.05;max-width:14ch}
+.hero p{margin:0 0 14px;max-width:52ch;color:#cbd5ce;font-size:12px;
+  line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden}
+.btn{min-height:38px;padding:8px 14px;border-radius:8px;border:1px solid transparent;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-weight:700;font-size:12px}
+.btn-primary{background:var(--ink);color:#0a0a0a}
+.btn-ghost{background:#ffffff0d;border-color:var(--line);color:var(--ink)}
+.btn-accent{background:var(--accent);color:#111}
+.btn.saved{background:var(--accent2)!important;color:#111!important;border-color:var(--accent2)!important}
+
+.wrap{max-width:1280px;margin:0 auto;padding:12px 12px 105px}
+.section{margin:18px 0 22px}
+.sec-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:10px}
+.sec-title{margin:0;font-size:15px;font-weight:800}
+.sec-title small{color:var(--muted);font-weight:400;margin-left:6px}
+.sec-sub{color:var(--muted);font-size:11px;margin:3px 0 0}
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(132px,164px);
+  gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x proximity}
+.rail::-webkit-scrollbar{display:none}
+.m-card{scroll-snap-align:start;background:var(--card);border:1px solid var(--line);
+  border-radius:10px;overflow:hidden;position:relative}
+.m-card.saved{border-color:var(--accent2)}
+.poster{position:relative;aspect-ratio:2/3;background:#1a2520}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.pill{position:absolute;top:6px;font-size:9px;font-weight:800;
+  padding:3px 5px;border-radius:4px;border:1px solid #ffffff1a}
+.pill-left{left:6px;background:#0a0a0a9a}
+.pill-right{right:6px;background:#ffffffde;color:#111}
+.m-card.saved .pill-left{background:var(--accent2);color:#111}
+.meta{padding:7px 8px}
+.title{margin:0;font-size:11px;font-weight:700;line-height:1.3;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;min-height:28px}
+.sub{margin:4px 0 0;color:var(--muted);font-size:10px}
+.overlay{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
+
+.detail-hero{position:relative;min-height:62vw;max-height:520px;overflow:hidden;background:#111}
+.detail-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.detail-hero:after{content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,#070a0a00 0%,#070a0a 90%)}
+.detail-body{padding:14px 12px 115px;max-width:1280px;margin:0 auto}
+.kicker{color:var(--muted);font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.d-title{margin:6px 0;font-size:26px;font-weight:800;font-family:Georgia,serif}
+.tagline{color:var(--muted);font-size:12px;font-style:italic;margin-bottom:8px}
+.genres{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.genres span{border:1px solid var(--line2);background:var(--card);
+  padding:4px 8px;border-radius:999px;font-size:11px;color:var(--muted)}
+.overview{color:#c7d2ca;font-size:13px;line-height:1.6;max-width:66ch}
+.d-actions{display:flex;flex-direction:column;gap:8px;margin:14px 0;max-width:360px}
+.d-actions>.btn{width:100%;min-height:42px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .btn{width:100%}
+
+#player-wrap{margin-top:18px;scroll-margin-top:72px}
+.player-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.player-choice{min-height:38px;padding:8px 12px;border:1px solid var(--line2);
+  border-radius:8px;color:var(--ink);background:var(--card);font-size:12px}
+.player-choice[aria-pressed="true"]{background:var(--accent);
+  border-color:var(--accent);color:#111;font-weight:800}
+#player{width:100%;aspect-ratio:16/9;min-height:200px;max-height:75vh;
+  background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#player iframe,#player video{width:100%;height:100%;min-height:200px;border:0;display:block}
+#player video{object-fit:contain}
+.player-message{padding:16px;font-size:12px;line-height:1.6;color:var(--muted)}
+.note{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
+.cast-rail{display:flex;gap:10px;overflow:auto;padding-bottom:6px}
+.cast{width:84px;flex:0 0 84px;text-align:center}
+.cast img{width:84px;height:84px;border-radius:50%;object-fit:cover;
+  background:var(--card);border:1px solid var(--line)}
+.cast b{font-size:11px;display:block;margin-top:6px}
+.cast span{font-size:10px;color:var(--muted)}
+
+.season-picker{display:grid;gap:8px;margin:14px 0}
+.season-picker label{color:var(--muted);font-size:11px}
+.season-picker select{width:100%;min-height:42px;background:var(--card)}
+.episode-preview{
+  display:grid;
+  grid-template-columns:110px minmax(0,1fr);
+  align-items:start;
+  gap:12px;
+  padding:12px;
+  margin-top:12px;
+  background:var(--panel);
+  border:1px solid var(--line2);
+  border-radius:10px
+}
+.episode-preview .episode-thumb{width:110px}
+.episode-preview h4{margin:0 0 6px;font-size:13px}
+.episode-preview .btn{margin-top:10px}
+.episode-preview .note{overflow-wrap:anywhere}
+@media(max-width:430px){
+  .episode-preview{grid-template-columns:84px minmax(0,1fr);gap:9px}
+  .episode-preview .episode-thumb{width:84px}
+}
+
+.bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;
+  justify-content:space-around;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  background:rgba(7,10,10,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+.bottom button{border:0;background:transparent;color:var(--muted);font-size:10px;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:5px 10px;border-radius:8px}
+.bottom button[aria-current]{color:var(--ink);background:#ffffff0c}
+.empty{border:1px dashed var(--line);border-radius:10px;padding:18px;
+  color:var(--muted);font-size:13px;text-align:center}
+.mode-bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.mode-btn{border:1px solid var(--line2);border-radius:999px;padding:8px 14px;
+  color:var(--muted);background:var(--card);font-size:11px}
+.mode-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#111;font-weight:800}
+
+@media(min-width:800px){
+  .hero-body{padding:28px 24px}
+  .wrap{padding:14px 24px 110px}
+  .rail{grid-auto-columns:minmax(160px,190px)}
+  .detail-body{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:24px}
+  .detail-body>div{min-width:0}
+  .d-title{font-size:34px}
+}
+@media(max-width:430px){
+  .logo{font-size:11px;gap:5px}
+  .logo i{width:24px;height:24px}
+  .icon-btn{padding:0 7px}
+  .bottom button{padding:5px 7px}
+  .episode{grid-template-columns:76px minmax(0,1fr);gap:8px}
+  .episode-thumb{width:76px}
+}
+
+
+/* ---------- Football fixtures layout ---------- */
+#football-page .section:first-child { margin-top: 22px; }
+#football-page h1 { margin-bottom: 6px; }
+#football-status { margin-top: 10px; }
+#football-fixtures {
+  display: grid;
+  gap: 22px;
+}
+.football-league-group {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line2);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #121a16, #0d1210);
+  box-shadow: 0 10px 28px #0003;
+}
+.football-league-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.football-league-name {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.4;
+}
+.football-league-country {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.football-league-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 10px;
+}
+.football-match-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.football-match-card {
+  display: block;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #18211c;
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+.football-match-card:hover,
+.football-match-card:focus-visible {
+  border-color: #ffb08d88;
+  background: #1c2922;
+  outline: none;
+}
+.football-match-card:focus-visible {
+  box-shadow: 0 0 0 2px #ffb08d55;
+}
+.football-match-topline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 18px;
+  margin-bottom: 12px;
+}
+.football-match-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.football-match-status.is-live {
+  color: #ff8b78;
+}
+.football-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff695d;
+  box-shadow: 0 0 0 3px #ff695d20;
+}
+.football-match-teams {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+.football-team {
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.football-team-away { text-align: right; }
+.football-match-score {
+  min-width: 54px;
+  padding: 7px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: #0b100d;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 900;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.football-match-card.is-live .football-match-score {
+  border-color: #ed765f88;
+  color: #ffb08d;
+}
+.football-match-meta {
+  margin-top: 12px;
+  color: #c1ccc4;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.football-match-venue {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.football-match-open {
+  display: block;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 800;
+}
+@media(max-width:700px) {
+  .football-match-list { grid-template-columns: 1fr; }
+}
+@media(max-width:380px) {
+  .football-league-group { padding: 10px; }
+  .football-match-card { padding: 11px; }
+  .football-match-teams { gap: 5px; }
+  .football-match-score { min-width: 48px; padding: 6px 5px; font-size: 13px; }
+  .football-team { font-size: 10px; }
+}
+
+</style>
+</head>
+
+<body>
+<header class="hdr">
+  <a class="logo" href="#" id="go-home"><i>A</i> ACUMENFX</a>
+ <div class="search">
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="1.7"/>
+    <path d="m16 16 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+  </svg>
+
+  <input
+    id="q"
+    type="search"
+    placeholder="Search movies or TV"
+    aria-label="Search movies or TV series"
+    aria-autocomplete="list"
+    aria-controls="search-suggestions"
+    autocomplete="off"
+  >
+
+  <div id="search-suggestions" class="search-suggestions" hidden></div>
+</div>
+  <button class="icon-btn" id="btn-mylist" type="button" aria-label="Open My List">
+    ♡ <span id="list-count">0</span>
+  </button>
+</header>
+
+<main>
+<section id="hero" class="hero">
+  <img id="hero-img" alt="">
+  <div class="hero-body">
+    <div style="font-size:10px;color:var(--muted)">
+      <b id="hero-year" style="border:1px solid #ffffff18;padding:2px 6px;border-radius:4px;color:var(--ink)">2026</b>
+      <span id="hero-rate">★ 6.6</span> <span id="hero-kind">FEATURED FILM</span>
+    </div>
+    <h1 id="hero-title">Loading…</h1>
+    <p id="hero-overview">Connecting…</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="hero-play" class="btn btn-primary" type="button">▶ View Details</button>
+      <button id="hero-details" class="btn btn-ghost" type="button">ⓘ Details</button>
+      <button id="hero-save" class="btn btn-ghost" type="button">♡ Add to My List</button>
+    </div>
+  </div>
+</section>
+
+<div class="wrap" id="catalog-wrap">
+  <div class="mode-bar" aria-label="Browse media">
+    <button class="mode-btn" data-mode="all" aria-pressed="true" type="button">Discover</button>
+    <button class="mode-btn" data-mode="movie" aria-pressed="false" type="button">Movies</button>
+    <button class="mode-btn" data-mode="tv" aria-pressed="false" type="button">TV Series</button>
+  </div>
+
+  <section id="sec-continue" class="section" hidden>
+    <div class="sec-head"><div>
+      <h2 class="sec-title">Continue Watching</h2>
+      <p class="sec-sub">Recently opened titles on this device</p>
+    </div><button class="mode-btn" id="clear-history" type="button">Clear</button></div>
+    <div id="rail-continue" class="rail"></div>
+  </section>
+
+  <section class="section" id="section-trending">
+    <div class="sec-head"><div><h2 class="sec-title" id="title-trending">Trending Now</h2>
+      <p class="sec-sub">Discover something to watch</p></div></div>
+    <div id="rail-trending" class="rail"></div>
+  </section>
+  <section class="section" id="section-popular">
+    <div class="sec-head"><div><h2 class="sec-title" id="title-popular">Popular Movies</h2>
+      <p class="sec-sub">Popular picks</p></div></div>
+    <div id="rail-popular" class="rail"></div>
+  </section>
+  <section class="section" id="section-action">
+    <div class="sec-head"><div><h2 class="sec-title">Action & Adventure</h2></div></div>
+    <div id="rail-action" class="rail"></div>
+  </section>
+  <section class="section" id="section-thriller">
+    <div class="sec-head"><div><h2 class="sec-title">Thrillers & Crime</h2></div></div>
+    <div id="rail-thriller" class="rail"></div>
+  </section>
+  <section class="section" id="section-comedy">
+    <div class="sec-head"><div><h2 class="sec-title">Comedy</h2></div></div>
+    <div id="rail-comedy" class="rail"></div>
+  </section>
+  <section class="section" id="section-scifi">
+    <div class="sec-head"><div><h2 class="sec-title">Sci-Fi & Fantasy</h2></div></div>
+    <div id="rail-scifi" class="rail"></div>
+  </section>
+
+  <div style="text-align:center;margin:22px 0">
+    <button id="load-more" class="btn btn-ghost" type="button" hidden>Load more</button>
+    <p id="status" role="status" style="color:var(--muted);font-size:12px;margin-top:10px">Loading…</p>
+  </div>
+</div>
+
+<section id="detail-page" hidden>
+  <div class="detail-hero"><img id="d-backdrop" alt=""></div>
+  <div class="detail-body">
+    <div>
+      <div class="kicker">
+        <span id="d-kind">MOVIE</span> • <span id="d-year">Year unknown</span> •
+        <span id="d-runtime">Runtime unavailable</span> • <span id="d-rating">★ 0.0</span>
+      </div>
+      <h1 id="d-title" class="d-title">Title</h1>
+      <div id="d-tagline" class="tagline"></div>
+      <div id="d-genres" class="genres"></div>
+      <p id="d-overview" class="overview"></p>
+
+      <div class="d-actions">
+        <button id="d-watch" class="btn btn-primary" type="button">▶ Watch Movie</button>
+        <div class="row2">
+          <button id="d-save" class="btn btn-ghost" type="button">♡ Add to My List</button>
+          <button id="d-trailer" class="btn btn-ghost" type="button">◫ Trailer</button>
+        </div>
+        <button id="d-share" class="btn btn-ghost" type="button">↗ Share</button>
+        <button id="close-player" class="btn btn-ghost" type="button" hidden>Close player</button>
+      </div>
+
+     <section id="seasons-section" hidden>
+  <h3 style="font-size:15px;margin:20px 0 8px">Seasons & Episodes</h3>
+  <p class="note">Choose a season and episode. Press Play Episode when you're ready to watch.</p>
+
+  <div class="season-picker">
+    <label for="season-select">Season</label>
+    <select id="season-select" class="player-choice">
+      <option value="">Select a season</option>
+    </select>
+
+    <label for="episode-select">Episode</label>
+    <select id="episode-select" class="player-choice" disabled>
+      <option value="">Select an episode</option>
+    </select>
+  </div>
+
+  <div id="episode-details" class="episode-preview" hidden>
+    <img id="selected-episode-image" class="episode-thumb" alt="">
+    <div>
+      <h4 id="selected-episode-title"></h4>
+      <p id="selected-episode-meta" class="episode-meta"></p>
+      <p id="selected-episode-overview" class="note"></p>
+      <button id="play-selected-episode" class="btn btn-primary" type="button">
+        ▶ Play Episode
+      </button>
+    </div>
+  </div>
+
+  <p id="episode-status" class="note" role="status" aria-live="polite"></p>
+</section>
+
+      <div id="player-wrap" hidden>
+        <h3 id="player-title" style="font-size:14px;margin:0 0 8px">Player</h3>
+        <div class="player-toolbar" aria-label="Video player options">
+          <button id="player-vidsrc" class="player-choice" type="button" aria-pressed="true">VidSrc</button>
+          <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false" disabled>Incoming soon </button>
+          <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
+        </div>
+        <div id="player"></div>
+        <p id="player-note" class="note"></p>
+      </div>
+    </div>
+
+    <div>
+      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
+        <h3 style="margin:0;font-size:15px">Cast & Characters
+          <small id="cast-count" style="color:var(--muted);font-weight:400">Cast information</small>
+        </h3>
+      </div>
+      <div id="cast-rail" class="cast-rail"></div>
+      <div style="display:flex;justify-content:space-between;margin:18px 0 10px">
+        <h3 style="margin:0;font-size:15px">More Like This</h3>
+      </div>
+      <div id="more-rail" class="rail"></div>
+    </div>
+  </div>
+
+</section>
+
+<!-- Football Matches page -->
+<section id="football-page" hidden>
+  <div class="wrap">
+    <div class="section">
+      <h1 style="font-family:Georgia,serif;font-size:30px">
+        Football Matches
+      </h1>
+      <p class="note">
+        Browse upcoming fixtures, live scores, and completed matches.
+      </p>
+      <p id="football-status" class="note" role="status" aria-live="polite">
+        Select a filter to view football matches.
+      </p>
+    </div>
+
+    <div class="mode-bar" aria-label="Football match filters">
+      <button class="mode-btn football-filter"
+        data-football-filter="all" aria-pressed="true" type="button">
+        All Matches
+      </button>
+      <button class="mode-btn football-filter"
+        data-football-filter="live" aria-pressed="false" type="button">
+        Live
+      </button>
+      <button class="mode-btn football-filter"
+        data-football-filter="upcoming" aria-pressed="false" type="button">
+        Upcoming
+      </button>
+      <button class="mode-btn football-filter"
+        data-football-filter="finished" aria-pressed="false" type="button">
+        Finished
+      </button>
+    </div>
+
+    <div id="football-fixtures" class="section">
+      <div class="empty">
+        Football fixtures will appear here once the data service is connected.
+      </div>
+    </div>
+
+    <section id="football-match-detail" class="section" hidden>
+      <button id="football-match-back" class="btn btn-ghost" type="button">
+        ← Back to matches
+      </button>
+
+      <h2 id="football-match-title" class="sec-title"
+        style="margin-top:20px">Match details</h2>
+
+      <p id="football-match-meta" class="note"></p>
+
+      <div style="display:grid;grid-template-columns:1fr auto 1fr;
+        align-items:center;gap:12px;text-align:center;margin:24px 0">
+        <strong id="football-home-team">Home team</strong>
+        <span id="football-match-score"
+          style="font-size:24px;font-weight:900">- : -</span>
+        <strong id="football-away-team">Away team</strong>
+      </div>
+
+      <p id="football-match-venue" class="note"></p>
+      <p id="football-match-detail-status" class="note"></p>
+      <div id="football-watch-links" class="mode-bar"></div>
+    </section>
+  </div>
+</section>
+</main>
+
+<nav class="bottom" aria-label="Main navigation">
+
+  <button data-nav="home" aria-current="page" type="button">⌂<span>Home</span></button>
+  <button data-nav="movies" type="button">◫<span>Movies</span></button>
+  <button data-nav="tv" type="button">▭<span>TV</span></button>
+  <button data-nav="mylist" type="button">♡<span>My List</span></button>
+  <button data-nav="football" type="button">⚽<span>Football Matches</span></button>
+</nav>
+
+<script>
 "use strict";
 
 /*
@@ -18,6 +731,8 @@
 
 const apiBase = "https://acumenfx-tmdb.devineacumen.workers.dev";
 const imageBase = "https://image.tmdb.org/t/p";
+const WL = "acumenfx-tmdb-watchlist";
+const HIST = "acumenfx-history";
 
 const PLAYER_CONFIG = {
   vidsrc: {
@@ -35,10 +750,8 @@ const PLAYER_CONFIG = {
 
 const $ = selector => document.querySelector(selector);
 
-let saved = new Map();
-let historyList = [];
-let librarySaveQueue = Promise.resolve();
-let librarySaveFailed = false;
+let saved = readSaved();
+let historyList = readHistory();
 let currentDetail = null;
 let currentType = "movie";
 let browseMode = "all";
@@ -68,55 +781,28 @@ const hero = {
 
 /* ---------- Local storage ---------- */
 
-function readSaved(list = []) {
+function readSaved() {
   try {
-    if (!Array.isArray(list)) return new Map();
+    const list = JSON.parse(localStorage.getItem(WL) || "[]");
     return new Map(list.filter(x => x && x.id)
       .map(x => [`${x.media_type || "movie"}:${Number(x.id)}`, x]));
   } catch { return new Map(); }
 }
-function readHistory(list = []) {
+function readHistory() {
   try {
+    const list = JSON.parse(localStorage.getItem(HIST) || "[]");
     return Array.isArray(list) ? list : [];
   } catch { return []; }
 }
-function setLibrarySaveStatus(failed) {
-  librarySaveFailed = failed;
-  const status = $("#library-save-status");
-  if (status) status.hidden = !failed;
-}
-function queueLibrarySave() {
-  const token = localStorage.getItem("acumenfx_session");
-  if (!token) return;
-
-  const snapshot = {
-    watchlist: [...saved.values()],
-    history: historyList.slice(0, 30)
-  };
-
-  const save = librarySaveQueue
-    .catch(() => {})
-    .then(() => accountRequest("/api/library", snapshot, token));
-  librarySaveQueue = save;
-  save.then(() => {
-    setLibrarySaveStatus(false);
-  }).catch(error => {
-    console.error("Saved library could not be updated:", error);
-    setLibrarySaveStatus(true);
-  });
-}
 function persistSaved() {
-  queueLibrarySave();
+  try { localStorage.setItem(WL, JSON.stringify([...saved.values()])); }
+  catch (e) { console.warn("Could not save My List", e); }
   updateCounts();
 }
 function persistHistory() {
-  queueLibrarySave();
+  try { localStorage.setItem(HIST, JSON.stringify(historyList.slice(0, 30))); }
+  catch (e) { console.warn("Could not save history", e); }
 }
-
-$("#library-save-retry")?.addEventListener("click", () => {
-  setLibrarySaveStatus(false);
-  queueLibrarySave();
-});
 function updateCounts() {
   $("#list-count").textContent = saved.size;
 }
@@ -124,9 +810,7 @@ function mediaKey(type, id) {
   return `${type === "tv" ? "tv" : "movie"}:${Number(id)}`;
 }
 function img(path, size = "w500") {
-  return path
-    ? `${imageBase}/${size}${path}?v=movie-poster-only`
-    : "";
+  return path ? `${imageBase}/${size}${path}` : "";
 }
 function safeImage(url) {
   try {
@@ -510,7 +1194,6 @@ async function loadCatalog(append = false) {
     }
 
     renderCategories(displayItems);
-    renderMemberSuggestions(displayItems);
 
     if (!append && displayItems.length) {
       renderHero(displayItems[0]);
@@ -535,15 +1218,6 @@ async function loadCatalog(append = false) {
     $("#load-more").disabled = false;
   }
 }
-
-function renderMemberSuggestions(items) {
-  const rail = document.getElementById("member-home-suggestions");
-  if (!rail) return;
-
-  rail.replaceChildren();
-  items.slice(0, 6).forEach(item => rail.append(card(item)));
-}
-
 async function runSearch(query) {
   const mode = browseMode;
   $("#status").textContent = "Searching…";
@@ -945,41 +1619,6 @@ function makeEpisodeCard(series, season, episode) {
 
 /* ---------- Playback ---------- */
 
-async function requireVerifiedPlaybackAccount() {
-  const token = localStorage.getItem("acumenfx_session");
-
-  if (!token) {
-    openPlayerMessage(
-      "Sign in to your verified AcumenFx account before playback."
-    );
-    return false;
-  }
-
-  try {
-    const result = await accountRequest("/api/me", null, token);
-    const user = result.user;
-
-    if (!user || user.email_verified !== true) {
-      openPlayerMessage(
-        "Your email address is not verified. Verify your email before playback."
-      );
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    if (error.status === 401) {
-      localStorage.removeItem("acumenfx_session");
-    }
-    openPlayerMessage(
-      error.status === 401
-        ? "Could not verify your account. Sign in again before playback."
-        : "Account verification is temporarily unavailable. Please try again."
-    );
-    return false;
-  }
-}
-
 function showPlayerMessage(message) {
   const element = document.createElement("p");
   element.className = "player-message";
@@ -995,14 +1634,9 @@ function stopPlayer() {
 }
 function setPlayerButtons() {
   $("#player-vidsrc").setAttribute("aria-pressed",String(activePlayer === "vidsrc"));
-  $("#player-embed-su")?.setAttribute(
-    "aria-pressed",
-    String(activePlayer === "embedSu")
-  );
+  $("#player-embed-su").setAttribute("aria-pressed",String(activePlayer === "embedSu"));
 }
-async function startMoviePlayback(id, providerKey = activePlayer) {
-  if (!await requireVerifiedPlaybackAccount()) return;
-
+function startMoviePlayback(id, providerKey = activePlayer) {
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.movieUrl !== "function" || !provider.movieUrl(id)) {
     openPlayerMessage("This movie player is not configured.");
@@ -1011,16 +1645,7 @@ async function startMoviePlayback(id, providerKey = activePlayer) {
   mountPlayer(provider.movieUrl(id, providerKey), provider.name,
     `${itemName(currentDetail || {})} · Movie`, {type:"movie",id});
 }
-async function startTVPlayback(
-  id,
-  season,
-  episode,
-  seriesTitle,
-  episodeTitle,
-  providerKey = activePlayer
-) {
-  if (!await requireVerifiedPlaybackAccount()) return;
-
+function startTVPlayback(id, season, episode, seriesTitle, episodeTitle, providerKey = activePlayer) {
   const provider = PLAYER_CONFIG[providerKey];
   if (!provider || typeof provider.tvUrl !== "function" || !provider.tvUrl(id,season,episode)) {
     openPlayerMessage("This TV player is not configured.");
@@ -1060,22 +1685,19 @@ function mountPlayer(url, providerName, title, playback) {
 
   $("#player-wrap").scrollIntoView({behavior:"smooth",block:"start"});
 }
-async function replayCurrent(providerKey) {
+function replayCurrent(providerKey) {
   if (!currentPlayback) return;
   activePlayer = providerKey;
   const p = currentPlayback;
   if (p.type === "tv") {
-    await startTVPlayback(p.id,p.season,p.episode,
+    startTVPlayback(p.id,p.season,p.episode,
       itemName(currentDetail || {}),`Episode ${p.episode}`,providerKey);
   } else {
-    await startMoviePlayback(p.id,providerKey);
+    startMoviePlayback(p.id,providerKey);
   }
 }
 $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
-$("#player-embed-su")?.addEventListener(
-  "click",
-  () => replayCurrent("embedSu")
-);
+$("#player-embed-su").addEventListener("click", () => replayCurrent("embedSu"));
 $("#close-player").addEventListener("click", stopPlayer);
 $("#player-fullscreen").addEventListener("click", async () => {
   const player = $("#player");
@@ -1092,11 +1714,6 @@ $("#player-fullscreen").addEventListener("click", async () => {
 /* ---------- Watchlist and history ---------- */
 
 function toggleSave(id, type = currentType) {
-  if (!localStorage.getItem("acumenfx_session")) {
-    openAccountPage("signin");
-    return;
-  }
-
   const key = mediaKey(type,id);
   const item = (type === "tv" ? allTV : allMovies)
     .find(entry => Number(entry.id) === Number(id)) ||
@@ -1130,8 +1747,6 @@ function updateDetailSave(id,type) {
   button.className = exists ? "btn btn-accent saved" : "btn btn-ghost";
 }
 function addToHistory(item) {
-  if (!localStorage.getItem("acumenfx_session")) return;
-
   const entry = {
     ...item,
     media_type: itemType(item),
@@ -1147,7 +1762,7 @@ function addToHistory(item) {
   renderContinue();
 }
 function showMyList() {
-  goHome(false);
+  goHome();
   $("#hero").hidden = true;
   showCatalogSections(true);
   const items = [...saved.values()];
@@ -1178,21 +1793,11 @@ async function shareCurrent(title, overview, id, type) {
 
 /* ---------- Navigation ---------- */
 
-function goHome(showDashboard = true) {
+function goHome() {
   requestVersion++;
   stopPlayer();
   currentDetail = null;
-  const main = document.querySelector("main");
-  const homeSections = new Set(["member-home-page", "hero", "catalog-wrap"]);
-
-  if (main) {
-    Array.from(main.children).forEach(section => {
-      section.hidden = !homeSections.has(section.id);
-    });
-  }
-
   $("#detail-page").hidden = true;
-  $("#member-home-page").hidden = !showDashboard;
   $("#catalog-wrap").hidden = false;
   $("#hero").hidden = false;
   const url = new URL(location.href);
@@ -1227,23 +1832,14 @@ document.addEventListener("click", event => {
       case "home":
         setBrowseMode("all"); goHome(); loadCatalog(false); break;
       case "movies":
-        setBrowseMode("movie"); goHome(false); loadCatalog(false); break;
+        setBrowseMode("movie"); goHome(); loadCatalog(false); break;
       case "tv":
-        setBrowseMode("tv"); goHome(false); loadCatalog(false); break;
+        setBrowseMode("tv"); goHome(); loadCatalog(false); break;
       case "mylist":
         showMyList(); break;
       case "football":
-        openFootballPage();
-        break;
-      case "profile":
-        openProfilePage();
-        break;
-      case "signin":
-        openAccountPage("signin");
-        break;
-      case "signup":
-        openAccountPage("signup");
-        break;
+  openFootballPage();
+  break;
     }
     return;
   }
@@ -1476,7 +2072,6 @@ window.addEventListener("popstate", () => {
   const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
   if (id) openDetail(id,type);
   else {
-    activateNav("home");
     goHome();
     loadCatalog(false);
   }
@@ -1493,27 +2088,9 @@ const initialId = initialUrl.searchParams.get("watch");
 const initialType = initialUrl.searchParams.get("type") === "tv" ? "tv" : "movie";
 if (initialId) openDetail(initialId,initialType);
 
-function openAccountPage(page) {
-  const main = document.querySelector("main");
-  const accountPage = document.getElementById(page + "-page");
-
-  if (!main || !accountPage) {
-    console.error("Account page could not be found:", page);
-    return;
-  }
-
-  Array.from(main.children).forEach(section => {
-    section.hidden = section !== accountPage;
-  });
-
-  accountPage.hidden = false;
-  activateNav(page === "profile" ? "profile" :
-    page === "signup" ? "signup" : "signin");
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
 let footballInitialized = false;
 
-  function openFootballPage() {
+function openFootballPage() {
   const main = document.querySelector("main");
   const footballPage = document.getElementById("football-page");
 
@@ -1522,46 +2099,23 @@ let footballInitialized = false;
     return;
   }
 
-  Array.from(main.children).forEach((section) => {
-    section.hidden = section !== footballPage;
-  });
-
-  footballPage.hidden = false;
-
-  const fixtures = document.getElementById("football-fixtures");
-  const detail = document.getElementById("football-match-detail");
-
-  if (fixtures) fixtures.hidden = false;
-  if (detail) detail.hidden = true;
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-
-  footballInitialized = true;
-  loadFootballMatches();
-}
-
-let footballFilter = "all";
-function getFootballMatchStatus(match) {
-  const now = Date.now();
-
-  if (!match?.kickoff || !match?.endTime) return "unknown";
-
-  const kickoff = new Date(
-    String(match.kickoff).replace(" ", "T") + "+07:00"
-  ).getTime();
-  const endTime = new Date(
-    String(match.endTime).replace(" ", "T") + "+07:00"
-  ).getTime();
-
-  if (!Number.isFinite(kickoff) || !Number.isFinite(endTime)) {
-    return "unknown";
+  // Reuse the existing setup when the user returns to this page.
+  if (footballInitialized) {
+    Array.from(main.children).forEach((section) => {
+      section.hidden = section !== footballPage;
+    });
+    footballPage.hidden = false;
+    document.getElementById("football-fixtures").hidden = false;
+    document.getElementById("football-match-detail").hidden = true;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.loadFootballMatches();
+    return;
   }
 
-  if (now < kickoff) return "upcoming";
-  if (now >= endTime) return "finished";
+  footballInitialized = true;
+  let footballFilter = "all";
 
-  return "live";
-}
+
 async function loadFootballMatches() {
   const status = document.getElementById("football-status");
   const fixtures = document.getElementById("football-fixtures");
@@ -1569,245 +2123,127 @@ async function loadFootballMatches() {
   if (!status || !fixtures) return;
 
   status.textContent = "Loading football matches...";
-  const retryButton = document.getElementById("football-retry");
-  if (retryButton) retryButton.hidden = true;
   fixtures.innerHTML = '<div class="empty">Loading matches...</div>';
 
   try {
-    
-        const response = await fetch("https://api.esportex.site/api/streams");
-
-    if (!response.ok) {
-      throw new Error("Could not load football streams. Please try again.");
-    }
+    const response = await fetch(
+      `/api/football/fixtures?status=${encodeURIComponent(footballFilter)}`
+    );
 
     const data = await response.json();
 
-        const matches = data.football || [];
-    window.footballMatches = matches;
+    if (!response.ok) {
+      throw new Error(data.error || "Could not load matches.");
+    }
 
-    if (!matches.length) {
-  status.textContent = "No football streams available.";
-  fixtures.innerHTML = '<div class="empty">No football streams available right now.</div>';
-  return;
-}
+    const matches = data.results || [];
+window.footballMatches = matches;
+    if (matches.length === 0) {
+      status.textContent = "No matches found for this filter.";
+      fixtures.innerHTML =
+        '<div class="empty">No matches available right now.</div>';
+      return;
+    }
 
-status.textContent = "";
+    status.textContent = `Showing ${matches.length} matches.`;
 
-const filteredMatches = matches.filter((match) => {
-  return footballFilter === "all" ||
-    getFootballMatchStatus(match) === footballFilter;
-});
+    // Group fixtures by competition and country so the list is easier to scan.
+    const groups = new Map();
 
-fixtures.innerHTML = filteredMatches.map((match) => {
-  const title = escapeFootballText(match.tag || "Football stream");
-  const league = escapeFootballText(match.league || "Football");
-  const poster = escapeFootballText(match.poster || "");
-  const kickoff = escapeFootballText(
-    match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff time unavailable"
-  );
+    matches.forEach((match) => {
+      const leagueName = match.league || "Football";
+      const countryName = match.country || "";
+      const groupKey = `${leagueName}|||${countryName}`;
 
-  const servers = Array.isArray(match.iframes) ? match.iframes : [];
-  const matchIndex = matches.indexOf(match);
-
-  const watchLinks = servers.length
-    ? servers.map((server) => `
-        <button
-          class="football-match-open"
-          type="button"
-          data-football-match-index="${matchIndex}"
-          data-football-server-index="${servers.indexOf(server)}"
-        >
-          WATCH · ${escapeFootballText(server.server || "Server")}
-        </button>
-      `).join("")
-    : "<p>No stream currently available.</p>";
-
-  return `
-    <article class="football-match-card">
-      ${poster ? `
-        <img
-          class="football-match-poster"
-          src="${poster}"
-          alt="${title}"
-          loading="lazy"
-        >
-        <div class="football-match-poster-fallback" hidden>
-          Match poster unavailable
-        </div>
-      ` : `
-        <div class="football-match-poster-fallback">
-          Match poster unavailable
-        </div>
-      `}
-      <h3>${title}</h3>
-      <p>${league}</p>
-      <p>${kickoff}</p>
-      <div>${watchLinks}</div>
-    </article>
-  `;
-}).join("");
-
-fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
-  image.addEventListener("error", async () => {
-    if (!image.dataset.blobAttempted) {
-      image.dataset.blobAttempted = "true";
-      try {
-        const response = await fetch(image.src, {
-          referrerPolicy: "no-referrer"
+      if (!groups.has(groupKey)) {
+        groups.set(groupKey, {
+          league: leagueName,
+          country: countryName,
+          matches: []
         });
-        if (!response.ok) throw new Error("Poster request failed");
-
-        const blob = await response.blob();
-        if (!blob.type.startsWith("image/")) {
-          throw new Error("Poster response was not an image");
-        }
-
-        const objectUrl = URL.createObjectURL(blob);
-        image.dataset.objectUrl = objectUrl;
-        image.src = objectUrl;
-        return;
-      } catch {
-        // Fall through to the visible unavailable state.
       }
-    }
 
-    image.hidden = true;
-    const fallback = image.nextElementSibling;
-    if (fallback) fallback.hidden = false;
-  });
+      groups.get(groupKey).matches.push(match);
+    });
 
-  image.addEventListener("load", () => {
-    if (image.dataset.objectUrl) {
-      URL.revokeObjectURL(image.dataset.objectUrl);
-      delete image.dataset.objectUrl;
-    }
-  });
-});
+    fixtures.innerHTML = [...groups.values()].map((group) => {
+      const cards = group.matches.map((match) => {
+        const hasScore =
+          match.homeScore !== null && match.homeScore !== undefined &&
+          match.awayScore !== null && match.awayScore !== undefined;
+
+        const score = hasScore
+          ? `${escapeFootballText(match.homeScore)} - ${escapeFootballText(match.awayScore)}`
+          : "vs";
+
+        const kickoffDate = new Date(match.kickoff);
+        const kickoff = Number.isNaN(kickoffDate.getTime())
+          ? "Kickoff time unavailable"
+          : kickoffDate.toLocaleString([], {
+              dateStyle: "medium",
+              timeStyle: "short"
+            });
+
+        const liveStatuses = ["1H", "2H", "HT", "ET", "P", "LIVE", "BT"];
+        const finishedStatuses = ["FT", "AET", "PEN"];
+        const isLive = liveStatuses.includes(match.status);
+
+        const label = isLive
+          ? "LIVE"
+          : finishedStatuses.includes(match.status)
+            ? "Finished"
+            : match.status === "PST"
+              ? "Postponed"
+              : match.statusText || "Scheduled";
+
+        return `
+          <button
+            type="button"
+            class="football-match-card${isLive ? " is-live" : ""}"
+            data-football-match-id="${escapeFootballText(match.id)}"
+            aria-label="${escapeFootballText(match.home)} versus ${escapeFootballText(match.away)}, ${escapeFootballText(label)}"
+          >
+            <div class="football-match-topline">
+              <span class="football-match-status${isLive ? " is-live" : ""}">
+                ${isLive ? '<span class="football-live-dot" aria-hidden="true"></span>' : ""}
+                ${escapeFootballText(label)}
+              </span>
+            </div>
+            <div class="football-match-teams">
+              <strong class="football-team">${escapeFootballText(match.home)}</strong>
+              <span class="football-match-score">${score}</span>
+              <strong class="football-team football-team-away">${escapeFootballText(match.away)}</strong>
+            </div>
+            <div class="football-match-meta">${escapeFootballText(kickoff)}</div>
+            <div class="football-match-venue">${escapeFootballText(match.venue || "Venue not listed")}</div>
+            <span class="football-match-open">View match details →</span>
+          </button>
+        `;
+      }).join("");
+
+      return `
+        <section class="football-league-group">
+          <div class="football-league-heading">
+            <div>
+              <h2 class="football-league-name">${escapeFootballText(group.league)}</h2>
+              ${group.country
+                ? `<span class="football-league-country">${escapeFootballText(group.country)}</span>`
+                : ""}
+            </div>
+            <span class="football-league-count">${group.matches.length} ${group.matches.length === 1 ? "match" : "matches"}</span>
+          </div>
+          <div class="football-match-list">${cards}</div>
+        </section>
+      `;
+    }).join("");
 
   } catch (error) {
     status.textContent = "Unable to load football matches.";
-    if (retryButton) retryButton.hidden = false;
     fixtures.innerHTML =
       `<div class="empty">${escapeFootballText(error.message)}</div>`;
   }
 }
 window.loadFootballMatches = loadFootballMatches;
-
-document.getElementById("football-retry")?.addEventListener("click", () => {
-  loadFootballMatches();
-});
-
-function splitFootballTeams(tag) {
-  const parts = String(tag || "").split(/\s+vs\s+/i);
-  return {
-    home: parts[0]?.trim() || "Home team",
-    away: parts[1]?.trim() || "Away team"
-  };
-}
-
-function footballServerChoices(match, matchIndex) {
-  const servers = Array.isArray(match.iframes) ? match.iframes : [];
-  return servers.map((server, serverIndex) => `
-    <button
-      class="football-match-open"
-      type="button"
-      data-football-match-index="${matchIndex}"
-      data-football-server-index="${serverIndex}"
-    >
-      WATCH · ${escapeFootballText(server.server || "Server")}
-    </button>
-  `).join("");
-}
-
-async function openFootballMatch(match, server) {
-  if (!await requireVerifiedPlaybackAccount() ||
-      !localStorage.getItem("acumenfx_session")) {
-    openAccountPage("signin");
-    return;
-  }
-
-  const fixtures = document.getElementById("football-fixtures");
-  const detail = document.getElementById("football-match-detail");
-  const playerWrap = document.getElementById("embed-sportex-player-wrap");
-  const iframe = document.getElementById("embed-sportex-player");
-  const watchLinks = document.getElementById("football-watch-links");
-  const detailStatus = document.getElementById("football-match-detail-status");
-
-  if (!fixtures || !detail || !playerWrap || !iframe || !watchLinks ||
-      !detailStatus) {
-    console.error("Football player elements could not be found.");
-    return;
-  }
-
-  const matchIndex = window.footballMatches.indexOf(match);
-  const teams = splitFootballTeams(match.tag);
-  document.getElementById("football-match-title").textContent =
-    match.tag || "Football stream";
-  document.getElementById("football-match-meta").textContent =
-    `${match.league || "Football"} · ${
-      match.kickoff ? "Kickoff (UTC+7): " + match.kickoff : "Kickoff unavailable"
-    }`;
-  document.getElementById("football-home-team").textContent = teams.home;
-  document.getElementById("football-away-team").textContent = teams.away;
-  document.getElementById("football-match-score").textContent = "- : -";
-  document.getElementById("football-match-venue").textContent =
-    match.venue || "Venue unavailable";
-
-  watchLinks.innerHTML = footballServerChoices(match, matchIndex);
-  fixtures.hidden = true;
-  detail.hidden = false;
-  iframe.onload = null;
-  iframe.onerror = null;
-
-  let serverUrl;
-  try {
-    serverUrl = new URL(server?.url || "");
-    if (serverUrl.protocol !== "https:") throw new Error("Invalid protocol");
-  } catch {
-    detailStatus.textContent =
-      "This stream URL is invalid. Choose another available server.";
-    playerWrap.hidden = true;
-    iframe.removeAttribute("src");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    return;
-  }
-
-  detailStatus.textContent = "Loading stream...";
-  playerWrap.hidden = false;
-  iframe.title = `${match.tag || "Football stream"} · ${
-    server.server || "Server"
-  }`;
-  iframe.onload = () => {
-    detailStatus.textContent =
-      "Stream loaded. If it does not appear, try another server.";
-  };
-  iframe.onerror = () => {
-    detailStatus.textContent =
-      "Unable to load this stream. Try another available server.";
-  };
-  iframe.src = serverUrl.href;
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function closeFootballPlayer() {
-  const fixtures = document.getElementById("football-fixtures");
-  const detail = document.getElementById("football-match-detail");
-  const playerWrap = document.getElementById("embed-sportex-player-wrap");
-  const iframe = document.getElementById("embed-sportex-player");
-
-  if (iframe) {
-    iframe.onload = null;
-    iframe.onerror = null;
-    iframe.removeAttribute("src");
-  }
-  if (playerWrap) playerWrap.hidden = true;
-  if (detail) detail.hidden = true;
-  if (fixtures) fixtures.hidden = false;
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
 
 function escapeFootballText(value) {
   const entities = {
@@ -1823,43 +2259,121 @@ function escapeFootballText(value) {
   });
 }
 
+document.getElementById("football-fixtures").addEventListener("click", (event) => {
+  const matchButton = event.target.closest("[data-football-match-id]");
+
+  if (!matchButton) return;
+
+  const matchId = matchButton.dataset.footballMatchId;
+
+  const match = window.footballMatches?.find(
+    (item) => String(item.id) === String(matchId)
+  );
+
+  if (!match) {
+    alert("Match details are not available yet. Please try again.");
+    return;
+  }
+
+  document.getElementById("football-fixtures").hidden = true;
+  document.getElementById("football-match-detail").hidden = false;
+
+  document.getElementById("football-match-title").textContent =
+    `${match.home} vs ${match.away}`;
+
+  document.getElementById("football-match-meta").textContent =
+    `${match.league || "Football"}${match.country ? " · " + match.country : ""}`;
+
+  document.getElementById("football-home-team").textContent = match.home;
+  document.getElementById("football-away-team").textContent = match.away;
+
+  document.getElementById("football-match-score").textContent =
+    match.homeScore !== null && match.awayScore !== null
+      ? `${match.homeScore} - ${match.awayScore}`
+      : "vs";
+
+  document.getElementById("football-match-venue").textContent =
+    match.venue || "Venue not listed";
+
+  document.getElementById("football-match-detail-status").textContent =
+    match.statusText || match.status || "Scheduled";
+
+  const watchLinks = document.getElementById("football-watch-links");
+
+  if (watchLinks) {
+    const searchQuery =
+      `${match.home} vs ${match.away} ${match.league || "football"} official free live stream`;
+
+    const searchUrl =
+      `https://www.google.com/search?q=${encodeURIComponent(searchQuery)}`;
+
+    watchLinks.innerHTML = `
+      <div class="football-watch-card"
+           style="display:block;padding:20px;margin-top:24px;
+                  border-radius:12px;background:#202020;color:white;">
+
+        <h3 style="margin-top:0;">Where to Watch for Free</h3>
+
+        <p>
+          Check these official sources for free viewing options.
+          Availability depends on the match and your location.
+        </p>
+
+        <p>
+          <a href="https://www.fifa.com/fifaplus"
+             target="_blank"
+             rel="noopener noreferrer"
+             style="display:inline-block;padding:10px 14px;
+                    margin:5px 0;border-radius:8px;
+                    background:#383838;color:white;">
+            Check FIFA+
+          </a>
+        </p>
+
+        <p>
+          <a href="https://wheretowatch.football/"
+             target="_blank"
+             rel="noopener noreferrer"
+             style="display:inline-block;padding:10px 14px;
+                    margin:5px 0;border-radius:8px;
+                    background:#383838;color:white;">
+            Find Official Broadcasters
+          </a>
+        </p>
+
+        <p>
+          <a href="${searchUrl}"
+             target="_blank"
+             rel="noopener noreferrer"
+             style="display:inline-block;padding:10px 14px;
+                    margin:5px 0;border-radius:8px;
+                    background:#383838;color:white;">
+            Find Free Options for This Match
+          </a>
+        </p>
+
+        <small style="display:block;margin-top:12px;">
+          Only use streams authorized for your location.
+          Some matches may not have a free live stream.
+        </small>
+
+      </div>
+    `;
+  }
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
 const footballBackButton = document.getElementById("football-match-back");
 
 if (footballBackButton) {
-  footballBackButton.addEventListener("click", closeFootballPlayer);
+  footballBackButton.addEventListener("click", () => {
+    document.getElementById("football-match-detail").hidden = true;
+    document.getElementById("football-fixtures").hidden = false;
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 }
-
-document.getElementById("football-fixtures")?.addEventListener(
-  "click",
-  (event) => {
-    const button = event.target.closest("[data-football-server-index]");
-    if (!button) return;
-
-    const match = window.footballMatches[
-      Number(button.dataset.footballMatchIndex)
-    ];
-    const server = match?.iframes?.[
-      Number(button.dataset.footballServerIndex)
-    ];
-    if (match && server) openFootballMatch(match, server);
-  }
-);
-
-document.getElementById("football-watch-links")?.addEventListener(
-  "click",
-  (event) => {
-    const button = event.target.closest("[data-football-server-index]");
-    if (!button) return;
-
-    const match = window.footballMatches[
-      Number(button.dataset.footballMatchIndex)
-    ];
-    const server = match?.iframes?.[
-      Number(button.dataset.footballServerIndex)
-    ];
-    if (match && server) openFootballMatch(match, server);
-  }
-);
 
 document.querySelectorAll(".football-filter").forEach((button) => {
   button.addEventListener("click", () => {
@@ -1872,24 +2386,24 @@ document.querySelectorAll(".football-filter").forEach((button) => {
       );
     });
 
-    const status = document.getElementById("football-status");
-    if (status) status.textContent = "";
-
-    const fixtures = document.getElementById("football-fixtures");
-    const matches = window.footballMatches || [];
-
-    const filteredMatches = matches.filter((match) => {
-      return footballFilter === "all" ||
-        getFootballMatchStatus(match) === footballFilter;
-    });
-
-    if (!filteredMatches.length) {
-      fixtures.innerHTML = '<div class="empty">No matches in this category.</div>';
-      return;
-    }
-
     loadFootballMatches();
   });
 });
 
+// Show the football page and hide the other main sections.
+Array.from(main.children).forEach((section) => {
+  section.hidden = section !== footballPage;
+});
 
+footballPage.hidden = false;
+
+// Show the match list and hide match details.
+document.getElementById("football-fixtures").hidden = false;
+document.getElementById("football-match-detail").hidden = true;
+
+window.scrollTo({ top: 0, behavior: "smooth" });
+loadFootballMatches();
+}
+</script>
+<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "fb6ad1c172064d8691827a8605e574f9"}'></script><!-- Cloudflare Pages Analytics --></body>
+</html>
