@@ -1,9 +1,9 @@
-const CACHE = "acumenfx-static-v1";
+const CACHE = "acumenfx-static-v4";
 const SHELL = [
   "/",
   "/index.html",
-  "/app.js",
-  "/auth.js",
+  "/app.js?v=restore-81be1e5",
+  "/auth.js?v=restore-81be1e5",
   "/favicon.svg",
   "/manifest.webmanifest"
 ];
