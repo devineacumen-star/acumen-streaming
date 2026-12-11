@@ -1647,10 +1647,39 @@ fixtures.innerHTML = filteredMatches.map((match) => {
 }).join("");
 
 fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
-  image.addEventListener("error", () => {
+  image.addEventListener("error", async () => {
+    if (!image.dataset.blobAttempted) {
+      image.dataset.blobAttempted = "true";
+      try {
+        const response = await fetch(image.src, {
+          referrerPolicy: "no-referrer"
+        });
+        if (!response.ok) throw new Error("Poster request failed");
+
+        const blob = await response.blob();
+        if (!blob.type.startsWith("image/")) {
+          throw new Error("Poster response was not an image");
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        image.dataset.objectUrl = objectUrl;
+        image.src = objectUrl;
+        return;
+      } catch {
+        // Fall through to the visible unavailable state.
+      }
+    }
+
     image.hidden = true;
     const fallback = image.nextElementSibling;
     if (fallback) fallback.hidden = false;
+  });
+
+  image.addEventListener("load", () => {
+    if (image.dataset.objectUrl) {
+      URL.revokeObjectURL(image.dataset.objectUrl);
+      delete image.dataset.objectUrl;
+    }
   });
 });
 
