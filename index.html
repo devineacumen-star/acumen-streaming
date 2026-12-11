@@ -1582,6 +1582,15 @@ const PLAYER_CONFIG = {
     tvUrl: (id, season, episode) =>
       `https://vidcore.org/embed/tv/${encodeURIComponent(id)}/${season}/${episode}`
   }
+
+  superEmbed: {
+    name: "Src3",
+    movieUrl: id =>
+      `https://multiembed.mov/?video_id=${encodeURIComponent(id)}&tmdb=1`,
+    tvUrl: (id, season, episode) =>
+      `https://multiembed.mov/?video_id=${encodeURIComponent(id)}&tmdb=1&s=${season}&e=${episode}`
+  }
+
 };
 
 const $ = selector => document.querySelector(selector);
