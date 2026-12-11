@@ -95,3 +95,11 @@ test("account deletion requires a password", async () => {
   );
   assert.equal(response.status, 400);
 });
+
+test("session endpoint rejects an unauthenticated request", async () => {
+  const response = await worker.fetch(
+    new Request("https://worker.test/api/sessions"),
+    { DB: fakeDatabase() }
+  );
+  assert.equal(response.status, 401);
+});

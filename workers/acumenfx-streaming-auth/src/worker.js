@@ -700,69 +700,6 @@ async function profile(request, env) {
       }, 401);
     }
 
-    async function listSessions(request, env) {
-      try {
-        const user = await getSessionUser(request, env);
-
-        if (!user) {
-          return json({
-            success: false,
-            message: "Your session is invalid or expired. Please sign in again."
-          }, 401);
-        }
-
-        const token = getBearerToken(request);
-        const currentTokenHash = token ? await sha256(token) : null;
-        const rows = await env.DB.prepare(`
-          SELECT id, created_at, expires_at
-          FROM sessions
-          WHERE user_id = ? AND expires_at > ?
-          ORDER BY created_at DESC
-        `).bind(user.id, Math.floor(Date.now() / 1000)).all();
-
-        return json({
-          success: true,
-          sessions: (rows.results || []).map(session => ({
-            created_at: session.created_at,
-            expires_at: session.expires_at,
-            current: session.id === currentTokenHash
-          }))
-        });
-      } catch {
-        return json({
-          success: false,
-          message: "Your sign-in sessions could not be loaded."
-        }, 500);
-      }
-    }
-
-    async function logoutAll(request, env) {
-      try {
-        const user = await getSessionUser(request, env);
-
-        if (!user) {
-          return json({
-            success: false,
-            message: "Your session is invalid or expired. Please sign in again."
-          }, 401);
-        }
-
-        await env.DB.prepare(
-          "DELETE FROM sessions WHERE user_id = ?"
-        ).bind(user.id).run();
-
-        return json({
-          success: true,
-          message: "You have been signed out on every device."
-        });
-      } catch {
-        return json({
-          success: false,
-          message: "All sessions could not be ended."
-        }, 500);
-      }
-    }
-
     return json({
       success: true,
       user: publicProfile(user)
@@ -772,6 +709,69 @@ async function profile(request, env) {
     return json({
       success: false,
       message: "Your profile could not be loaded."
+    }, 500);
+  }
+}
+
+async function listSessions(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    const token = getBearerToken(request);
+    const currentTokenHash = token ? await sha256(token) : null;
+    const rows = await env.DB.prepare(`
+      SELECT id, created_at, expires_at
+      FROM sessions
+      WHERE user_id = ? AND expires_at > ?
+      ORDER BY created_at DESC
+    `).bind(user.id, Math.floor(Date.now() / 1000)).all();
+
+    return json({
+      success: true,
+      sessions: (rows.results || []).map(session => ({
+        created_at: session.created_at,
+        expires_at: session.expires_at,
+        current: session.id === currentTokenHash
+      }))
+    });
+  } catch {
+    return json({
+      success: false,
+      message: "Your sign-in sessions could not be loaded."
+    }, 500);
+  }
+}
+
+async function logoutAll(request, env) {
+  try {
+    const user = await getSessionUser(request, env);
+
+    if (!user) {
+      return json({
+        success: false,
+        message: "Your session is invalid or expired. Please sign in again."
+      }, 401);
+    }
+
+    await env.DB.prepare(
+      "DELETE FROM sessions WHERE user_id = ?"
+    ).bind(user.id).run();
+
+    return json({
+      success: true,
+      message: "You have been signed out on every device."
+    });
+  } catch {
+    return json({
+      success: false,
+      message: "All sessions could not be ended."
     }, 500);
   }
 }
