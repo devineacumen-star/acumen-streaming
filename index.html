@@ -3027,6 +3027,10 @@ function openAccountPage(page) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 let footballInitialized = false;
+const FOOTBALL_API_SOURCES = {
+  esportex: "https://api.esportex.site/api/streams",
+  ppv: "https://api.ppv.st/api/streams"
+};
 
   function openFootballPage() {
   const main = document.querySelector("main");
@@ -3081,16 +3085,19 @@ async function loadFootballMatches() {
   fixtures.innerHTML = '<div class="empty">Loading matches...</div>';
 
   try {
-    
-        const response = await fetch("https://api.esportex.site/api/streams");
+    const [esportexResult, ppvResult] = await Promise.allSettled([
+      fetch(FOOTBALL_API_SOURCES.esportex),
+      fetch(FOOTBALL_API_SOURCES.ppv)
+    ]);
 
-    if (!response.ok) {
+    const currentMatches = await readEsportexFootballMatches(esportexResult);
+    const ppvMatches = await readPpvFootballMatches(ppvResult);
+
+    if (!currentMatches.length && !ppvMatches.length) {
       throw new Error("Could not load football streams. Please try again.");
     }
 
-    const data = await response.json();
-
-        const matches = data.football || [];
+    const matches = mergeFootballMatches(currentMatches, ppvMatches);
     window.footballMatches = matches;
 
     if (!matches.length) {
@@ -3125,7 +3132,9 @@ fixtures.innerHTML = filteredMatches.map((match) => {
           data-football-match-index="${matchIndex}"
           data-football-server-index="${servers.indexOf(server)}"
         >
-          WATCH · ${escapeFootballText(server.server || "Server")}
+          WATCH · ${escapeFootballText(server.source || "EsportEx")} · ${
+            escapeFootballText(server.server || "Server")
+          }
         </button>
       `).join("")
     : "<p>No stream currently available.</p>";
@@ -3169,6 +3178,117 @@ fixtures.querySelectorAll(".football-match-poster").forEach((image) => {
       `<div class="empty">${escapeFootballText(error.message)}</div>`;
   }
 }
+
+async function readEsportexFootballMatches(result) {
+  if (result.status !== "fulfilled" || !result.value.ok) return [];
+
+  try {
+    const data = await result.value.json();
+    return (Array.isArray(data.football) ? data.football : []).map(match => ({
+      ...match,
+      iframes: (Array.isArray(match.iframes) ? match.iframes : []).map(server => ({
+        ...server,
+        source: "EsportEx"
+      }))
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function formatFootballEpoch(seconds) {
+  if (!Number.isFinite(Number(seconds)) || Number(seconds) <= 0) {
+    return "";
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(Number(seconds) * 1000));
+  const value = type => parts.find(part => part.type === type)?.value || "";
+  return `${value("year")}-${value("month")}-${value("day")} ${
+    value("hour")
+  }:${value("minute")}`;
+}
+
+async function readPpvFootballMatches(result) {
+  if (result.status !== "fulfilled" || !result.value.ok) return [];
+
+  try {
+    const data = await result.value.json();
+    const football = (Array.isArray(data.streams) ? data.streams : [])
+      .find(category => category.category === "Football");
+
+    return (Array.isArray(football?.streams) ? football.streams : [])
+      .filter(stream => stream?.iframe)
+      .map(stream => ({
+        tag: stream.name || "Football stream",
+        league: stream.tag || "Football",
+        kickoff: formatFootballEpoch(stream.starts_at),
+        endTime: formatFootballEpoch(stream.ends_at),
+        poster: stream.poster || "",
+        venue: "Venue unavailable",
+        iframes: [
+          {
+            server: "HD",
+            source: "PPV (Alternative)",
+            url: stream.iframe
+          },
+          ...(Array.isArray(stream.substreams) ? stream.substreams : [])
+            .filter(substream => substream?.iframe)
+            .map(substream => ({
+              server: "SD",
+              source: "PPV (Alternative)",
+              url: substream.iframe
+            }))
+        ]
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function footballMatchKey(match) {
+  const parts = String(match?.tag || "").split(/\s+vs\.?\s+/i);
+  if (parts.length < 2) {
+    return String(match?.tag || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
+
+  return parts
+    .map(part => part.toLowerCase().replace(/[^a-z0-9]+/g, ""))
+    .sort()
+    .join("|");
+}
+
+function mergeFootballMatches(currentMatches, ppvMatches) {
+  const matches = currentMatches.map(match => ({
+    ...match,
+    iframes: [...(Array.isArray(match.iframes) ? match.iframes : [])]
+  }));
+
+  ppvMatches.forEach(ppvMatch => {
+    const existing = matches.find(match =>
+      footballMatchKey(match) === footballMatchKey(ppvMatch)
+    );
+
+    if (existing) {
+      const urls = new Set(existing.iframes.map(server => server.url));
+      ppvMatch.iframes.forEach(server => {
+        if (!urls.has(server.url)) existing.iframes.push(server);
+      });
+      return;
+    }
+
+    matches.push(ppvMatch);
+  });
+
+  return matches;
+}
 window.loadFootballMatches = loadFootballMatches;
 
 function splitFootballTeams(tag) {
@@ -3188,7 +3308,9 @@ function footballServerChoices(match, matchIndex) {
       data-football-match-index="${matchIndex}"
       data-football-server-index="${serverIndex}"
     >
-      WATCH · ${escapeFootballText(server.server || "Server")}
+      WATCH · ${escapeFootballText(server.source || "EsportEx")} · ${
+        escapeFootballText(server.server || "Server")
+      }
     </button>
   `).join("");
 }
@@ -3249,7 +3371,8 @@ async function openFootballMatch(match, server) {
   detailStatus.textContent = "Loading stream...";
   playerWrap.hidden = false;
   iframe.title = `${match.tag || "Football stream"} · ${
-    server.server || "Server"
+    server.source || "EsportEx"
+  } · ${server.server || "Server"
   }`;
   iframe.onload = () => {
     detailStatus.textContent =
