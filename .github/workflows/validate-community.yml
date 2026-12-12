@@ -35,10 +35,10 @@ jobs:
           from pathlib import Path
 
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script([^>]*)>(.*?)</script\\s*>", html, flags=re.I | re.S)
+          scripts = re.findall(r"<script([^>]*)>(.*?)</script\s*>", html, flags=re.I | re.S)
           checked = 0
           for attrs, source in scripts:
-              if not source.strip() or re.search(r"type\\s*=\\s*['\"]application/(json|ld\\+json)", attrs, re.I):
+              if not source.strip() or re.search(r"type\s*=\s*['\"]application/(json|ld\+json)", attrs, re.I):
                   continue
               with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as file:
                   file.write(source)
