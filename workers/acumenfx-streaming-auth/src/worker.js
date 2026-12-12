@@ -1758,7 +1758,7 @@ async function canViewCommunityPost(env, postId, viewerId) {
       )
     LIMIT 1
   `).bind(postId, viewer, viewer, pId(viewer), pId(viewer), pId(viewer), pId(viewer),
-    viewer, viewer, viewer, viewer, viewer, viewer, viewer).first();
+    viewer, viewer, viewer, viewer, viewer).first();
   return Boolean(row);
 }
 
@@ -1813,7 +1813,6 @@ async function communityPosts(request, env, url) {
                v.user_low_id = a.user_high_id OR v.user_high_id = a.user_high_id)
             WHERE (a.user_low_id = p.user_id OR a.user_high_id = p.user_id)
               AND (v.user_low_id = ? OR v.user_high_id = ?)
-              AND a.user_low_id <> ? AND a.user_high_id <> ?
           ))
           OR (? <> '' AND p.audience = 'custom' AND EXISTS (
             SELECT 1 FROM community_post_audience_members x WHERE x.post_id = p.id AND x.user_id = ?
@@ -1821,7 +1820,7 @@ async function communityPosts(request, env, url) {
         )
         ORDER BY p.id DESC LIMIT 50
       `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer,
-        viewer, viewer, viewer, viewer, viewer, viewer).all();
+        viewer, viewer, viewer, viewer).all();
       return json({ success: true, posts: result.results || [] });
     } catch (error) {
       console.error("community feed read failed", String(error));
@@ -1952,6 +1951,9 @@ async function communityFriends(request, env, user) {
 
   const body = await readBody(request);
   if (body?.action === "request") {
+    if (!await checkRateLimit(request, env, "community-friend-request:" + user.id, 10)) {
+      return json({ success: false, message: "Too many friend requests. Please wait and try again." }, 429);
+    }
     const username = String(body.username || "").trim().replace(/^@/, "");
     if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid username." }, 400);
     const target = await env.DB.prepare("SELECT id FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1").bind(username).first();
