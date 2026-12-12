@@ -1024,6 +1024,22 @@ body.player-fullscreen-active {
   overflow: hidden !important;
 }
 
+
+.community-comments{margin:24px 0 34px;padding:18px;border:1px solid var(--line2);border-radius:12px;background:#101514}
+.community-comments h3{margin:0 0 6px;font-size:16px}
+.community-comments-intro,.community-comments-status{color:var(--muted);font-size:11px;line-height:1.5}
+.community-comments-form{display:grid;gap:9px;margin:14px 0}
+.community-comments-form input,.community-comments-form textarea{width:100%;border:1px solid var(--line2);border-radius:8px;background:#080d0b;color:var(--ink);padding:10px;font:inherit;font-size:12px}
+.community-comments-form textarea{min-height:82px;resize:vertical}
+.community-comments-form button,.community-comment-report{border:1px solid var(--accent);border-radius:7px;background:transparent;color:var(--accent);padding:9px 12px;font:inherit;font-size:11px;font-weight:800}
+.community-comments-list{display:grid;gap:10px}
+.community-comment{padding:11px;border:1px solid var(--line);border-radius:9px;background:#ffffff05}
+.community-comment-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.community-comment-author{font-size:11px;font-weight:900;color:var(--accent)}
+.community-comment-date{font-size:9px;color:var(--muted)}
+.community-comment-body{font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.community-comment-report{padding:4px 7px;font-size:9px;border-color:var(--line2);color:var(--muted)}
+
 </style>
 </head>
 
@@ -1264,6 +1280,18 @@ body.player-fullscreen-active {
     </div>
   </div>
 
+  <section id="detail-comments" class="community-comments" aria-label="Public comments">
+    <h3>Community comments</h3>
+    <p class="community-comments-intro">Share your thoughts about this title. Everyone can join the discussion.</p>
+    <p class="community-comments-status" role="status">Loading comments…</p>
+    <form class="community-comments-form">
+      <input name="guest_name" maxlength="24" placeholder="Your name (optional)">
+      <textarea name="body" maxlength="1000" placeholder="Write a comment…" required></textarea>
+      <button type="submit">Post comment</button>
+    </form>
+    <div class="community-comments-list"></div>
+  </section>
+
 </section>
 
 <!-- Football Matches page -->
@@ -1339,6 +1367,17 @@ body.player-fullscreen-active {
   </iframe>
 </div>
       <div id="football-watch-links" class="mode-bar"></div>
+      <section id="football-comments" class="community-comments" aria-label="Public match comments">
+        <h3>Match discussion</h3>
+        <p class="community-comments-intro">Share your thoughts about this match. Everyone can join the discussion.</p>
+        <p class="community-comments-status" role="status">Open a match to see comments.</p>
+        <form class="community-comments-form">
+          <input name="guest_name" maxlength="24" placeholder="Your name (optional)">
+          <textarea name="body" maxlength="1000" placeholder="Write a comment…" required></textarea>
+          <button type="submit">Post comment</button>
+        </form>
+        <div class="community-comments-list"></div>
+      </section>
     </section>
   </div>
 </section>
@@ -2430,6 +2469,7 @@ async function openDetail(id, type = "movie") {
 
     currentDetail = normalizeItem(details, mediaType);
     const title = itemName(details);
+    loadCommunityComments("detail-comments", mediaType, String(mediaId), title);
     $("#d-title").textContent = title;
     $("#d-tagline").textContent = details.tagline ? `"${details.tagline}"` : "";
     $("#d-year").textContent = yearOf(details);
@@ -3719,6 +3759,8 @@ async function openFootballMatch(match, server, sourceIndex = 0) {
   document.getElementById("football-match-score").textContent = "- : -";
   document.getElementById("football-match-venue").textContent =
     match.venue || "Venue unavailable";
+  const footballDiscussionId = `${String(match.tag || "Football match")}|${String(match.kickoff || "")}`.slice(0, 160);
+  loadCommunityComments("football-comments", "football", footballDiscussionId, match.tag || "Football match");
 
   watchLinks.innerHTML = footballServerChoices(match, matchIndex);
   fixtures.hidden = true;
@@ -4883,5 +4925,121 @@ restoreAccountSession();
     }
   })();
 </script>
+
+<script>
+(function () {
+  function communityElement(root, selector) {
+    return root ? root.querySelector(selector) : null;
+  }
+
+  async function loadCommunityComments(containerId, type, targetId, title) {
+    const root = document.getElementById(containerId);
+    if (!root) return;
+    const status = communityElement(root, ".community-comments-status");
+    const list = communityElement(root, ".community-comments-list");
+    const form = communityElement(root, ".community-comments-form");
+    const token = localStorage.getItem("acumenfx_session");
+    const nameInput = communityElement(form, '[name="guest_name"]');
+    if (nameInput) nameInput.hidden = Boolean(token);
+    if (status) status.textContent = "Loading comments…";
+    if (list) list.replaceChildren();
+
+    const endpoint = AUTH_API + "/api/community/comments?type=" +
+      encodeURIComponent(type) + "&target_id=" + encodeURIComponent(targetId);
+    try {
+      const response = await fetch(endpoint);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.message || "Comments unavailable.");
+      const comments = Array.isArray(result.comments) ? result.comments : [];
+      if (status) status.textContent = comments.length
+        ? "Join the conversation. Please keep comments respectful."
+        : "No comments yet. Be the first to share your thoughts.";
+      comments.forEach(comment => {
+        const article = document.createElement("article");
+        article.className = "community-comment";
+        const head = document.createElement("div");
+        head.className = "community-comment-head";
+        const author = document.createElement("strong");
+        author.className = "community-comment-author";
+        author.textContent = comment.author_name || "Guest";
+        const date = document.createElement("span");
+        date.className = "community-comment-date";
+        date.textContent = comment.created_at
+          ? new Date(Number(comment.created_at) * 1000).toLocaleString()
+          : "";
+        head.append(author, date);
+        const body = document.createElement("p");
+        body.className = "community-comment-body";
+        body.textContent = comment.body || "";
+        const report = document.createElement("button");
+        report.type = "button";
+        report.className = "community-comment-report";
+        report.textContent = "Report";
+        report.addEventListener("click", async () => {
+          if (!window.confirm("Report this comment for review?")) return;
+          try {
+            const reportResponse = await fetch(AUTH_API + "/api/community/comments/report", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ comment_id: Number(comment.id), reason: "Community report" })
+            });
+            const reportResult = await reportResponse.json();
+            if (!reportResponse.ok || !reportResult.success) throw new Error(reportResult.message || "Report failed.");
+            report.textContent = "Reported";
+            report.disabled = true;
+          } catch (error) {
+            window.alert(error.message);
+          }
+        });
+        article.append(head, body, report);
+        list.append(article);
+      });
+    } catch (error) {
+      if (status) status.textContent = error.message || "Comments could not be loaded.";
+    }
+
+    if (form && !form.dataset.bound) {
+      form.dataset.bound = "true";
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = form.querySelector('button[type="submit"]');
+        const textArea = form.elements.body;
+        const guestName = form.elements.guest_name;
+        const message = String(textArea.value || "").trim();
+        if (!message) return;
+        submit.disabled = true;
+        submit.textContent = "Posting…";
+        const headers = { "Content-Type": "application/json" };
+        const currentToken = localStorage.getItem("acumenfx_session");
+        if (currentToken) headers.Authorization = "Bearer " + currentToken;
+        try {
+          const postResponse = await fetch(AUTH_API + "/api/community/comments", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              type, target_id: targetId, target_title: title,
+              guest_name: guestName ? guestName.value : "", body: message
+            })
+          });
+          const postResult = await postResponse.json();
+          if (!postResponse.ok || !postResult.success) throw new Error(postResult.message || "Comment could not be posted.");
+          textArea.value = "";
+          if (guestName) guestName.value = "";
+          await loadCommunityComments(containerId, type, targetId, title);
+          const refreshed = communityElement(document.getElementById(containerId), ".community-comments-status");
+          if (refreshed) refreshed.textContent = postResult.message;
+        } catch (error) {
+          if (status) status.textContent = error.message;
+        } finally {
+          submit.disabled = false;
+          submit.textContent = "Post comment";
+        }
+      });
+    }
+  }
+  window.loadCommunityComments = loadCommunityComments;
+})();
+</script>
+
 </body>
 </html>
