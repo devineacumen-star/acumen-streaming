@@ -1715,7 +1715,7 @@ async function reportCommunityComment(request, env) {
       VALUES (?, ?, ?, ?)
     `).bind(commentId, reporterHash, reason, Math.floor(Date.now() / 1000)).run();
 
-    return json({ success: true, message: "Thank you. The comment has been reported for review." });
+    return json({ success: true, message: "Thank you. Your report has been recorded." });
   } catch {
     return json({ success: false, message: "The report could not be submitted." }, 500);
   }
