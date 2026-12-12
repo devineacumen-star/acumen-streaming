@@ -2219,6 +2219,139 @@ async function privateJoinGroup(request, env, user) {
   }
 }
 
+
+
+const PRIVATE_MEDIA_TYPES = {
+  "image/jpeg": { kind: "image", max: 10 * 1024 * 1024, ext: "jpg" },
+  "image/png": { kind: "image", max: 10 * 1024 * 1024, ext: "png" },
+  "image/webp": { kind: "image", max: 10 * 1024 * 1024, ext: "webp" },
+  "image/gif": { kind: "image", max: 10 * 1024 * 1024, ext: "gif" },
+  "video/mp4": { kind: "video", max: 30 * 1024 * 1024, ext: "mp4" },
+  "video/webm": { kind: "video", max: 30 * 1024 * 1024, ext: "webm" },
+  "application/pdf": { kind: "document", max: 10 * 1024 * 1024, ext: "pdf" },
+  "text/plain": { kind: "document", max: 2 * 1024 * 1024, ext: "txt" }
+};
+
+function hasFileSignature(bytes, mime) {
+  const starts = (...values) => values.every((value, index) => bytes[index] === value);
+  if (mime === "image/jpeg") return starts(0xff, 0xd8, 0xff);
+  if (mime === "image/png") return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+  if (mime === "image/gif") return starts(0x47, 0x49, 0x46, 0x38);
+  if (mime === "image/webp") return starts(0x52, 0x49, 0x46, 0x46) && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  if (mime === "video/mp4") return bytes.length > 11 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+  if (mime === "video/webm") return starts(0x1a, 0x45, 0xdf, 0xa3);
+  if (mime === "application/pdf") return starts(0x25, 0x50, 0x44, 0x46, 0x2d);
+  if (mime === "text/plain") {
+    return bytes.length > 0 && !bytes.slice(0, Math.min(bytes.length, 512)).some(byte => byte === 0);
+  }
+  return false;
+}
+
+async function uploadPrivateChatMedia(request, env, user, conversationId) {
+  if (!env.MEDIA) return json({ success: false, message: "Private media storage is not configured." }, 503);
+  if (!Number.isSafeInteger(conversationId) || conversationId < 1) return json({ success: false, message: "Invalid conversation." }, 400);
+  const member = await env.DB.prepare(
+    "SELECT 1 AS allowed FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1"
+  ).bind(conversationId, user.id).first();
+  if (!member) return json({ success: false, message: "This private conversation is not available to your account." }, 404);
+  if (!(await checkRateLimit(request, env, "private-media-upload:" + user.id, 20))) {
+    return json({ success: false, message: "Too many uploads. Please wait before trying again." }, 429);
+  }
+
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 32 * 1024 * 1024) return json({ success: false, message: "This upload is too large." }, 413);
+
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ success: false, message: "Choose a valid file to upload." }, 400);
+  }
+  const file = form.get("file");
+  if (!file || typeof file.arrayBuffer !== "function" || typeof file.type !== "string") {
+    return json({ success: false, message: "The upload must contain a file." }, 400);
+  }
+  const mime = file.type.toLowerCase();
+  const rule = PRIVATE_MEDIA_TYPES[mime];
+  if (!rule) return json({ success: false, message: "This file type is not supported." }, 415);
+  if (file.size < 1 || file.size > rule.max) {
+    return json({ success: false, message: "This file exceeds the size limit for its type." }, 413);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!hasFileSignature(bytes, mime)) {
+    return json({ success: false, message: "The file contents do not match its declared file type." }, 415);
+  }
+
+  const id = crypto.randomUUID();
+  const objectKey = "private-chat/" + conversationId + "/" + id + "." + rule.ext;
+  const now = Math.floor(Date.now() / 1000);
+  const suppliedName = String(file.name || "attachment").replace(/[\/\\\x00-\x1f\x7f]/g, "_").slice(0, 120) || "attachment";
+
+  try {
+    await env.MEDIA.put(objectKey, bytes, {
+      httpMetadata: {
+        contentType: mime,
+        cacheControl: "private, no-store"
+      }
+    });
+    try {
+      await env.DB.prepare(`
+        INSERT INTO private_media
+          (id, conversation_id, uploader_user_id, object_key, content_type, file_size, original_name, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(id, conversationId, user.id, objectKey, mime, file.size, suppliedName, now).run();
+    } catch (error) {
+      await env.MEDIA.delete(objectKey);
+      throw error;
+    }
+    return json({
+      success: true,
+      media: {
+        id,
+        conversation_id: conversationId,
+        type: rule.kind,
+        content_type: mime,
+        size: file.size,
+        name: suppliedName,
+        url: "/api/private/media/" + id,
+        created_at: now
+      }
+    }, 201);
+  } catch {
+    return json({ success: false, message: "The file could not be saved. Please try again." }, 500);
+  }
+}
+
+async function readPrivateChatMedia(request, env, user, mediaId) {
+  if (!env.MEDIA) return json({ success: false, message: "Private media storage is not configured." }, 503);
+  if (!/^[0-9a-f-]{36}$/i.test(mediaId)) return json({ success: false, message: "Media not found." }, 404);
+  try {
+    const media = await env.DB.prepare(`
+      SELECT pm.object_key, pm.content_type, pm.original_name
+      FROM private_media pm
+      JOIN private_conversation_members cm ON cm.conversation_id = pm.conversation_id
+      WHERE pm.id = ? AND cm.user_id = ?
+      LIMIT 1
+    `).bind(mediaId, user.id).first();
+    if (!media) return json({ success: false, message: "Media not found." }, 404);
+    const object = await env.MEDIA.get(media.object_key);
+    if (!object) return json({ success: false, message: "Media not found." }, 404);
+
+    const safeName = String(media.original_name || "attachment").replace(/["\\\r\n]/g, "_");
+    const inline = media.content_type.startsWith("image/") || media.content_type.startsWith("video/");
+    const headers = new Headers(corsHeaders());
+    headers.set("Content-Type", media.content_type);
+    headers.set("Content-Length", String(object.size));
+    headers.set("Content-Disposition", (inline ? "inline" : "attachment") + '; filename="' + safeName + '"');
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(object.body, { status: 200, headers });
+  } catch {
+    return json({ success: false, message: "Media could not be retrieved." }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -2357,6 +2490,18 @@ export default {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
       return privateJoinGroup(request, env, auth.user);
+    }
+    const privateMediaUploadMatch = path.match(/^\/api\/private\/chats\/(\d+)\/media$/);
+    if (privateMediaUploadMatch && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return uploadPrivateChatMedia(request, env, auth.user, Number(privateMediaUploadMatch[1]));
+    }
+    const privateMediaReadMatch = path.match(/^\/api\/private\/media\/([0-9a-f-]{36})$/i);
+    if (privateMediaReadMatch && request.method === "GET") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return readPrivateChatMedia(request, env, auth.user, privateMediaReadMatch[1]);
     }
     const privateDeleteMatch = path.match(/^\/api\/private\/chats\/(\d+)\/messages\/(\d+)$/);
     if (privateDeleteMatch && request.method === "DELETE") {
