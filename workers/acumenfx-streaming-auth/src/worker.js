@@ -2599,6 +2599,15 @@ export default {
       if (auth.response) return auth.response;
       return readPrivateChatMedia(request, env, auth.user, privateMediaReadMatch[1]);
     }
+    if (path === "/api/community/media" && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return uploadCommunityMedia(request, env, auth.user);
+    }
+    const communityMediaMatch = path.match(/^\/api\/community\/media\/([0-9a-f-]{36})$/i);
+    if (communityMediaMatch && request.method === "GET") {
+      return readCommunityMedia(request, env, url, communityMediaMatch[1]);
+    }
     const privateDeleteMatch = path.match(/^\/api\/private\/chats\/(\d+)\/messages\/(\d+)$/);
     if (privateDeleteMatch && request.method === "DELETE") {
       const auth = await requirePrivateMember(request, env);
