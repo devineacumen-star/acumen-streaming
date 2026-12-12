@@ -4933,6 +4933,9 @@ restoreAccountSession();
   }
 
   async function loadCommunityComments(containerId, type, targetId, title) {
+    type = String(type || "").trim().toLowerCase();
+    targetId = String(targetId ?? "").trim();
+    title = String(title || "").trim();
     const root = document.getElementById(containerId);
     if (!root) return;
     const status = communityElement(root, ".community-comments-status");
@@ -4941,6 +4944,15 @@ restoreAccountSession();
     const token = localStorage.getItem("acumenfx_session");
     const nameInput = communityElement(form, '[name="guest_name"]');
     if (nameInput) nameInput.hidden = Boolean(token);
+    if (form) {
+      form.dataset.discussionType = type;
+      form.dataset.discussionTargetId = targetId;
+      form.dataset.discussionTitle = title;
+    }
+    if (!['movie', 'tv', 'football'].includes(type) || !targetId || targetId.length > 160) {
+      if (status) status.textContent = "This discussion could not be identified. Please close and reopen this title.";
+      return;
+    }
     if (status) status.textContent = "Loading comments…";
     if (list) list.replaceChildren();
 
@@ -5017,7 +5029,9 @@ restoreAccountSession();
             method: "POST",
             headers,
             body: JSON.stringify({
-              type, target_id: targetId, target_title: title,
+              type: form.dataset.discussionType,
+              target_id: form.dataset.discussionTargetId,
+              target_title: form.dataset.discussionTitle,
               guest_name: guestName ? guestName.value : "", body: message
             })
           });
