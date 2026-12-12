@@ -922,11 +922,11 @@ async function updateMemberProfile(request, env) {
   const fields = ["nationality", "gender", "date_of_birth", "residence", "languages", "interests", "occupation", "bio"];
   const values = {};
   for (const field of fields) {
-    const value = String(body[field] || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
+    const value = String(body[field] || "").normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, "").trim();
     if (value.length > (field === "bio" ? 300 : 120)) return json({ success: false, message: "One of your profile fields is too long." }, 400);
     values[field] = value || null;
   }
-  if (values.date_of_birth && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(values.date_of_birth) || Number.isNaN(Date.parse(values.date_of_birth)) || values.date_of_birth > new Date().toISOString().slice(0,10))) return json({ success: false, message: "Enter a valid date of birth." }, 400);
+  if (values.date_of_birth && (!/^\d{4}-\d{2}-\d{2}$/.test(values.date_of_birth) || Number.isNaN(Date.parse(values.date_of_birth)) || values.date_of_birth > new Date().toISOString().slice(0,10))) return json({ success: false, message: "Enter a valid date of birth." }, 400);
   const allowed = ["everyone", "verified", "friends", "friends_of_friends", "custom", "private"];
   const profileFields = ["display_name", "profile_picture", "bio", "nationality", "gender", "age", "residence", "languages", "interests", "occupation"];
   const visibility = {};
