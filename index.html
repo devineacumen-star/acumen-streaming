@@ -378,6 +378,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .advertise-email a { color:var(--accent); overflow-wrap:anywhere; }
 .advertise-note { color:var(--muted); font-size:10px; line-height:1.6; margin-top:14px; }
 @media(max-width:650px){ .advertise-grid { grid-template-columns:1fr; } }
+.advertise-pricing { margin:26px 0 16px; }
+.advertise-section-heading { max-width:680px; margin-bottom:14px; }
+.advertise-section-heading h2 { margin:6px 0; font-family:Georgia,serif; font-size:clamp(22px,5vw,30px); }
+.advertise-section-heading>p:last-child { color:var(--muted); font-size:12px; line-height:1.7; }
+.advertise-price-card { display:flex; flex-direction:column; align-items:flex-start; }
+.advertise-price-card h3 { margin:2px 0 8px; font-size:28px; color:var(--ink); }
+.advertise-price-card h3 small { color:var(--muted); font-size:11px; font-weight:500; }
+.advertise-tier { margin:0 0 8px!important; color:var(--accent)!important; font-size:10px!important; font-weight:900; letter-spacing:.12em; }
+.advertise-price-card ul { padding-left:18px; margin:4px 0 18px; color:#c7d2ca; font-size:11px; line-height:1.8; }
+.advertise-price-card .btn { margin-top:auto; }
+.advertise-price-featured { border-color:var(--accent); }
+.advertise-affiliate { margin:14px 0; }
+
 
 /* ---------- Football fixtures layout ---------- */
 #football-page .section:first-child { margin-top: 22px; }
@@ -1640,6 +1653,56 @@ body.player-fullscreen-active {
       <p>Discuss featuring relevant products and services through clearly identified affiliate links.</p>
     </article>
   </div>
+
+  <section class="advertise-pricing" aria-labelledby="advertise-pricing-title">
+    <div class="advertise-section-heading">
+      <p class="kicker">INTRODUCTORY LAUNCH RATES</p>
+      <h2 id="advertise-pricing-title">Simple sponsorship packages</h2>
+      <p>Starting prices for approved brand placements on AcumenFx original promotional and editorial areas. Every campaign is agreed before publication.</p>
+    </div>
+    <div class="advertise-grid">
+      <article class="advertise-card advertise-price-card">
+        <p class="advertise-tier">STARTER</p>
+        <h3>$25 <small>/ week</small></h3>
+        <p>For businesses trying AcumenFx for the first time.</p>
+        <ul>
+          <li>Brand name and short description</li>
+          <li>One clickable website link</li>
+          <li>Placement on the Advertise page</li>
+        </ul>
+        <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Starter%20Package">Choose Starter</a>
+      </article>
+      <article class="advertise-card advertise-price-card advertise-price-featured">
+        <p class="advertise-tier">FEATURED</p>
+        <h3>$75 <small>/ month</small></h3>
+        <p>For brands seeking a more visible presence.</p>
+        <ul>
+          <li>Everything in Starter</li>
+          <li>Featured brand card in an approved original-content area</li>
+          <li>One campaign link and short call to action</li>
+        </ul>
+        <a class="btn btn-accent" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Featured%20Package">Choose Featured</a>
+      </article>
+      <article class="advertise-card advertise-price-card">
+        <p class="advertise-tier">FOOTBALL PARTNER</p>
+        <h3>$150 <small>/ month</small></h3>
+        <p>For brands interested in original football coverage.</p>
+        <ul>
+          <li>Featured sponsor acknowledgement on selected original football articles or previews</li>
+          <li>Brand description and website link</li>
+          <li>Campaign placement agreed in advance</li>
+        </ul>
+        <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Football%20Partner%20Package">Discuss Football Sponsorship</a>
+      </article>
+    </div>
+    <p class="advertise-note">These are introductory list prices, not audience or impression guarantees. Final placement, duration and availability are confirmed in writing. No sponsor placement is promised inside third-party video or stream players.</p>
+  </section>
+
+  <section class="advertise-contact advertise-affiliate">
+    <h2>Affiliate partnerships</h2>
+    <p>Affiliate collaborations are discussed individually. If accepted, qualifying links will be clearly identified. There is no fixed placement fee for this option; commission terms must be agreed with the partner first.</p>
+    <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Affiliate%20Partnership">Discuss an Affiliate Partnership</a>
+  </section>
 
   <div class="advertise-contact">
     <h2>Let's discuss a partnership</h2>
