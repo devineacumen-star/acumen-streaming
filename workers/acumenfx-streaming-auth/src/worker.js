@@ -713,7 +713,7 @@ async function library(request, env) {
     if (request.method === "GET") {
       const row = await env.DB.prepare(`
         SELECT watchlist, history
-        FROM user_library
+        FROM account_library
         WHERE user_id = ?
         LIMIT 1
       `).bind(user.id).first();
@@ -768,7 +768,7 @@ async function library(request, env) {
 
     const now = Math.floor(Date.now() / 1000);
     await env.DB.prepare(`
-      INSERT INTO user_library (user_id, watchlist, history, updated_at)
+      INSERT INTO account_library (user_id, watchlist, history, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         watchlist = excluded.watchlist,
@@ -1154,7 +1154,7 @@ async function deleteAccount(request, env) {
         "DELETE FROM verification_codes WHERE user_id = ?"
       ).bind(user.id),
       env.DB.prepare(
-        "DELETE FROM user_library WHERE user_id = ?"
+        "DELETE FROM account_library WHERE user_id = ?"
       ).bind(user.id),
       env.DB.prepare(
         "DELETE FROM users WHERE id = ?"
