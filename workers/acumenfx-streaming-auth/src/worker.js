@@ -1866,6 +1866,155 @@ async function reportCommunityComment(request, env) {
   }
 }
 
+
+async function requirePrivateMember(request, env) {
+  const user = await getSessionUser(request, env);
+  if (!user) return { response: json({ success: false, message: "Sign in with a verified account to use private messages." }, 401) };
+  return { user };
+}
+
+async function privateMemberSearch(env, url, user) {
+  const q = String(url.searchParams.get("q") || "").trim().replace(/^@/, "");
+  if (q.length < 2) return json({ success: true, members: [] });
+  try {
+    const result = await env.DB.prepare(`
+      SELECT id, username, display_name, profile_picture
+      FROM users
+      WHERE email_verified = 1 AND id <> ?
+        AND (username LIKE ? OR display_name LIKE ?)
+      ORDER BY username LIMIT 20
+    `).bind(user.id, "%" + q + "%", "%" + q + "%").all();
+    return json({ success: true, members: result.results || [] });
+  } catch {
+    return json({ success: false, message: "Member search is temporarily unavailable." }, 500);
+  }
+}
+
+async function privateCreateDirect(request, env, user) {
+  const body = await readBody(request);
+  const username = String(body?.username || "").trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid member username." }, 400);
+  try {
+    const other = await env.DB.prepare("SELECT id FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1").bind(username).first();
+    if (!other) return json({ success: false, message: "That verified member could not be found." }, 404);
+    if (other.id === user.id) return json({ success: false, message: "You cannot start a chat with yourself." }, 400);
+    const dmKey = [String(user.id), String(other.id)].sort().join(":");
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT OR IGNORE INTO private_conversations (kind, owner_user_id, dm_key, created_at) VALUES ('direct', ?, ?, ?)").bind(user.id, dmKey, now).run();
+    const conversation = await env.DB.prepare("SELECT id FROM private_conversations WHERE dm_key = ? LIMIT 1").bind(dmKey).first();
+    if (!conversation) throw new Error("missing_conversation");
+    await env.DB.prepare("INSERT OR IGNORE INTO private_conversation_members (conversation_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(conversation.id, user.id, now).run();
+    await env.DB.prepare("INSERT OR IGNORE INTO private_conversation_members (conversation_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(conversation.id, other.id, now).run();
+    return json({ success: true, conversation_id: conversation.id });
+  } catch {
+    return json({ success: false, message: "The private chat could not be started." }, 500);
+  }
+}
+
+async function privateCreateGroup(request, env, user) {
+  const body = await readBody(request);
+  const name = String(body?.name || "").trim();
+  const usernames = Array.isArray(body?.usernames) ? [...new Set(body.usernames.map(v => String(v || "").trim().replace(/^@/, "").toLowerCase()))] : [];
+  if (name.length < 2 || name.length > 60) return json({ success: false, message: "Group name must be between 2 and 60 characters." }, 400);
+  if (usernames.length < 1 || usernames.length > 20 || usernames.some(v => !/^[a-z0-9_]{3,24}$/.test(v))) return json({ success: false, message: "Enter between 1 and 20 valid usernames, separated by commas." }, 400);
+  try {
+    const marks = usernames.map(() => "?").join(",");
+    const found = await env.DB.prepare("SELECT id, username FROM users WHERE email_verified = 1 AND lower(username) IN (" + marks + ")").bind(...usernames).all();
+    if ((found.results || []).length !== usernames.length) return json({ success: false, message: "One or more usernames were not found among verified members." }, 400);
+    if ((found.results || []).some(m => m.id === user.id)) return json({ success: false, message: "You are added automatically. Enter the other members' usernames." }, 400);
+    const now = Math.floor(Date.now() / 1000);
+    const created = await env.DB.prepare("INSERT INTO private_conversations (kind, name, owner_user_id, created_at) VALUES ('group', ?, ?, ?)").bind(name, user.id, now).run();
+    const id = created.meta?.last_row_id;
+    if (!id) throw new Error("group_create_failed");
+    await env.DB.prepare("INSERT INTO private_conversation_members (conversation_id, user_id, role, joined_at) VALUES (?, ?, 'owner', ?)").bind(id, user.id, now).run();
+    for (const m of found.results || []) {
+      await env.DB.prepare("INSERT INTO private_conversation_members (conversation_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(id, m.id, now).run();
+    }
+    return json({ success: true, conversation_id: id, message: "Your private group has been created." });
+  } catch {
+    return json({ success: false, message: "The private group could not be created." }, 500);
+  }
+}
+
+async function privateListConversations(env, user) {
+  try {
+    const result = await env.DB.prepare(`
+      SELECT c.id, c.kind, c.name, c.created_at,
+        (SELECT m.body FROM private_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
+        (SELECT m.created_at FROM private_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message_at,
+        (SELECT u.username FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_username,
+        (SELECT COALESCE(u.display_name, u.username) FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_name,
+        (SELECT COUNT(*) FROM private_conversation_members pm WHERE pm.conversation_id = c.id) AS member_count
+      FROM private_conversations c
+      JOIN private_conversation_members mine ON mine.conversation_id = c.id
+      WHERE mine.user_id = ?
+      ORDER BY COALESCE(last_message_at, c.created_at) DESC LIMIT 100
+    `).bind(user.id, user.id, user.id).all();
+    return json({ success: true, conversations: result.results || [] });
+  } catch {
+    return json({ success: false, message: "Your private chats could not be loaded." }, 500);
+  }
+}
+
+async function privateChatMessages(request, env, user, id) {
+  if (!Number.isSafeInteger(id) || id < 1) return json({ success: false, message: "Invalid private conversation." }, 400);
+  const member = await env.DB.prepare("SELECT 1 AS allowed FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
+  if (!member) return json({ success: false, message: "This private conversation is not available to your account." }, 404);
+  if (request.method === "GET") {
+    try {
+      const before = Number(new URL(request.url).searchParams.get("before") || 0);
+      const result = await env.DB.prepare(`
+        SELECT m.id, m.conversation_id, m.sender_user_id, m.body, m.created_at,
+          u.username, COALESCE(u.display_name, u.username) AS sender_name
+        FROM private_messages m JOIN users u ON u.id = m.sender_user_id
+        WHERE m.conversation_id = ? AND (? = 0 OR m.id < ?)
+        ORDER BY m.id DESC LIMIT 50
+      `).bind(id, before, before).all();
+      await env.DB.prepare("UPDATE private_conversation_members SET last_read_at = ? WHERE conversation_id = ? AND user_id = ?").bind(Math.floor(Date.now() / 1000), id, user.id).run();
+      return json({ success: true, messages: (result.results || []).reverse() });
+    } catch {
+      return json({ success: false, message: "Messages could not be loaded." }, 500);
+    }
+  }
+  const body = await readBody(request);
+  const message = String(body?.body || "").trim();
+  if (!message || message.length > 4000) return json({ success: false, message: "Write a message of up to 4,000 characters." }, 400);
+  if (!(await checkRateLimit(request, env, "private-message:" + user.id, 60))) return json({ success: false, message: "You are sending messages too quickly. Please wait." }, 429);
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const inserted = await env.DB.prepare("INSERT INTO private_messages (conversation_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?)").bind(id, user.id, message, now).run();
+    return json({ success: true, message: { id: inserted.meta?.last_row_id || null, conversation_id: id, sender_user_id: user.id, sender_name: user.display_name || user.username, username: user.username, body: message, created_at: now } });
+  } catch {
+    return json({ success: false, message: "Your message could not be sent." }, 500);
+  }
+}
+
+async function privateCreateInvite(env, user, id) {
+  const member = await env.DB.prepare("SELECT role FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
+  if (!member || !["owner", "admin"].includes(member.role)) return json({ success: false, message: "Only group administrators can create invitation links." }, 403);
+  const group = await env.DB.prepare("SELECT kind FROM private_conversations WHERE id = ? LIMIT 1").bind(id).first();
+  if (!group || group.kind !== "group") return json({ success: false, message: "Private group not found." }, 404);
+  const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+  const expires = Math.floor(Date.now() / 1000) + 604800;
+  await env.DB.prepare("UPDATE private_conversations SET invite_token_hash = ?, invite_expires_at = ? WHERE id = ?").bind(await sha256(token), expires, id).run();
+  return json({ success: true, invite_token: token, expires_at: expires });
+}
+
+async function privateJoinGroup(request, env, user) {
+  const body = await readBody(request);
+  const token = String(body?.invite_token || "");
+  if (!/^[a-f0-9]{40,80}$/i.test(token)) return json({ success: false, message: "This invitation link is invalid or expired." }, 400);
+  const now = Math.floor(Date.now() / 1000);
+  const group = await env.DB.prepare("SELECT id FROM private_conversations WHERE kind = 'group' AND invite_token_hash = ? AND invite_expires_at > ? LIMIT 1").bind(await sha256(token), now).first();
+  if (!group) return json({ success: false, message: "This invitation link is invalid or expired." }, 404);
+  try {
+    await env.DB.prepare("INSERT OR IGNORE INTO private_conversation_members (conversation_id, user_id, role, joined_at) VALUES (?, ?, 'member', ?)").bind(group.id, user.id, now).run();
+    return json({ success: true, conversation_id: group.id, message: "You have joined the private group." });
+  } catch {
+    return json({ success: false, message: "You could not join this private group." }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -1961,6 +2110,45 @@ export default {
 
     if (path === "/api/me/password" && request.method === "POST") {
       return updatePassword(request, env);
+    }
+
+
+    if (path === "/api/private/members" && request.method === "GET") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateMemberSearch(env, url, auth.user);
+    }
+    if (path === "/api/private/chats" && request.method === "GET") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateListConversations(env, auth.user);
+    }
+    if (path === "/api/private/chats" && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateCreateDirect(request, env, auth.user);
+    }
+    if (path === "/api/private/groups" && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateCreateGroup(request, env, auth.user);
+    }
+    if (path === "/api/private/groups/join" && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateJoinGroup(request, env, auth.user);
+    }
+    const privateMessagesMatch = path.match(/^\\/api\\/private\\/chats\\/(\\d+)\\/messages$/);
+    if (privateMessagesMatch && ["GET", "POST"].includes(request.method)) {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateChatMessages(request, env, auth.user, Number(privateMessagesMatch[1]));
+    }
+    const privateInviteMatch = path.match(/^\\/api\\/private\\/groups\\/(\\d+)\\/invite$/);
+    if (privateInviteMatch && request.method === "POST") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateCreateInvite(env, auth.user, Number(privateInviteMatch[1]));
     }
 
     if (path === "/api/community/posts" && ["GET", "POST"].includes(request.method)) {
