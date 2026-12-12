@@ -5345,25 +5345,28 @@ async function loadCommunityFeed() {
       commentsArea.append(commentsStatus,commentsList,commentForm);
       card.append(commentsArea);
       let commentsLoaded=false;
-      commentsButton.addEventListener("click",async()=>{
-        commentsArea.hidden=!commentsArea.hidden;
-        if(commentsArea.hidden||commentsLoaded)return;
+      async function refreshPostComments() {
         commentsStatus.textContent="Loading comments…";
-        try{
-          const data=await accountRequest("/api/community/posts?post_id="+encodeURIComponent(post.id),null,token);
+        try {
+          const currentToken=localStorage.getItem("acumenfx_session");
+          const data=await accountRequest("/api/community/posts?post_id="+encodeURIComponent(post.id),null,currentToken);
           commentsList.replaceChildren();
-          if(!data.comments.length)commentsStatus.textContent="No comments yet. Start the conversation.";
-          else{
+          if(!data.comments.length) commentsStatus.textContent="No comments yet. Start the conversation.";
+          else {
             commentsStatus.textContent="";
-            data.comments.forEach(comment=>{
-              const row=communityNode("div","community-post-comment");
-              row.append(communityNode("strong","",comment.author_name||"Guest"));
-              row.append(communityNode("p","",comment.body));
-              commentsList.append(row);
-            });
+            commentsList.append(buildCommunityCommentThread(data.comments,{
+              reply: async (comment,body) => { await accountRequest("/api/community/posts",{post_id:post.id,parent_comment_id:comment.id,body},localStorage.getItem("acumenfx_session")); await refreshPostComments(); },
+              edit: async (comment,body) => { await accountRequest("/api/community/posts",{post_id:post.id,action:"edit",comment_id:comment.id,body},localStorage.getItem("acumenfx_session")); await refreshPostComments(); },
+              remove: async comment => { await accountRequest("/api/community/posts",{post_id:post.id,action:"delete",comment_id:comment.id},localStorage.getItem("acumenfx_session")); await refreshPostComments(); }
+            }));
           }
           commentsLoaded=true;
-        }catch(error){commentsStatus.textContent=error.message;}
+        } catch(error) { commentsStatus.textContent=error.message; }
+      }
+      commentsButton.addEventListener("click",async()=>{
+        commentsArea.hidden=!commentsArea.hidden;
+        if(commentsArea.hidden)return;
+        if(!commentsLoaded) await refreshPostComments();
       });
       commentForm.addEventListener("submit",async event=>{
         event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
@@ -5371,7 +5374,7 @@ async function loadCommunityFeed() {
           const data={post_id:post.id,body:message.value,guest_name:guestName.value};
           const response=await accountRequest("/api/community/posts",data,localStorage.getItem("acumenfx_session"));
           message.value="";guestName.value="";
-          commentsLoaded=false;commentsButton.click();commentsButton.click();
+          commentsLoaded=false;await refreshPostComments();
           commentsStatus.textContent=response.message;
         }catch(error){commentsStatus.textContent=error.message;}
         finally{submit.disabled=false;submit.textContent="Post comment";}
