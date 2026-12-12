@@ -1174,40 +1174,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 </div>
 
 <main>
-<section id="member-home-page" class="wrap member-home" hidden>
-  <p><span id="member-home-greeting">Welcome back</span>,
-    <strong id="member-home-name">Member</strong></p>
-  <h1>Member Home</h1>
-  <p>Choose what you want to explore today.</p>
-  <div class="member-home-grid">
-    <button class="member-home-card" data-nav="movies" type="button">
-      <strong>Movies</strong>
-      <span>Browse and watch verified member titles.</span>
-    </button>
-    <button class="member-home-card" data-nav="tv" type="button">
-      <strong>TV Shows</strong>
-      <span>Find series, seasons, and episodes.</span>
-    </button>
-    <button class="member-home-card" data-nav="football" type="button">
-      <strong>Football</strong>
-      <span>Browse fixtures and open verified streams.</span>
-    </button>
-    <button class="member-home-card" data-nav="mylist" type="button">
-      <strong>My List</strong>
-      <span>Pick up where you left off with saved titles.</span>
-    </button>
-    <button class="member-home-card" data-nav="profile" type="button">
-      <strong>My Profile</strong>
-      <span>View your account details.</span>
-    </button>
-  </div>
 
-  <div class="member-home-suggestions">
-    <h2>Suggested for you</h2>
-    <p>Fresh picks from the library, chosen for your next watch.</p>
-    <div id="member-home-suggestions" class="rail"></div>
-  </div>
-</section>
 
 <section id="hero" class="hero">
   <img id="hero-img"
@@ -3199,12 +3166,12 @@ async function shareCurrent(title, overview, id, type) {
 
 /* ---------- Navigation ---------- */
 
-function goHome(showDashboard = true) {
+function goHome() {
   requestVersion++;
   stopPlayer();
   currentDetail = null;
   const main = document.querySelector("main");
-  const homeSections = new Set(["member-home-page", "hero", "catalog-wrap"]);
+  const homeSections = new Set(["hero", "catalog-wrap"]);
 
   if (main) {
     Array.from(main.children).forEach(section => {
@@ -3213,7 +3180,6 @@ function goHome(showDashboard = true) {
   }
 
   $("#detail-page").hidden = true;
-  $("#member-home-page").hidden = !showDashboard;
   $("#catalog-wrap").hidden = false;
   $("#hero").hidden = false;
   const url = new URL(location.href);
