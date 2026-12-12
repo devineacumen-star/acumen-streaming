@@ -5721,8 +5721,7 @@ document.getElementById("private-message-form")?.addEventListener("submit",async
 });
 
 document.getElementById("private-new-message")?.addEventListener("click",()=>{document.getElementById("private-compose-panel").hidden=false;document.getElementById("private-member-search").focus();document.getElementById("private-compose-panel").scrollIntoView({behavior:"smooth",block:"start"});});
-document.getElementById("private-compose-close")?.addEventListener("click",()=>{document.getElementById("private-compose-panel").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;});
-document.getElementById("private-chat-back")?.addEventListener("click",()=>{document.getElementById("private-active-chat").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;});
+document.getElementById("private-chat-back")?.addEventListener("click",()=>{document.getElementById("private-active-chat").hidden=true;document.getElementById("private-compose-panel").hidden=false;document.getElementById("private-chat-list-panel").hidden=false;});
 document.getElementById("private-refresh")?.addEventListener("click",loadPrivateChats);
 document.getElementById("private-chat-refresh")?.addEventListener("click",loadPrivateMessages);
 document.getElementById("private-create-invite")?.addEventListener("click",async()=>{
