@@ -229,6 +229,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border-radius:8px;color:var(--ink);background:var(--card);font-size:12px}
 .player-download-action{display:block;width:100%;min-height:48px;margin:10px 0 8px;
   font-size:14px;font-weight:800}
+#player-note{display:block;min-height:0;padding:10px 12px;border:1px solid var(--line2);
+  border-radius:8px;background:var(--card);color:var(--ink);font-size:13px;line-height:1.5}
+#player-note:empty{display:none}
 .player-choice[aria-pressed="true"]{background:var(--accent);
   border-color:var(--accent);color:#111;font-weight:800}
 #player{width:100%;aspect-ratio:16/9;min-height:200px;max-height:75vh;
@@ -2698,12 +2701,16 @@ $("#player-super-embed").addEventListener("click", () => replayCurrent("superEmb
 $("#close-player").addEventListener("click", stopPlayer);
 
 $("#player-download").addEventListener("click", async () => {
+  const downloadButton = $("#player-download");
+  downloadButton.textContent = "Checking download…";
+  $("#player-note").textContent = "Checking whether this video source allows a direct download.";
   const video = $("#player video");
   const source = video?.currentSrc || video?.src || "";
 
   if (!video || !source) {
+    downloadButton.textContent = "Download unavailable for this source";
     $("#player-note").textContent =
-      "Download is unavailable for this embedded stream. This provider does not expose a direct video file.";
+      "This movie is playing in an external embedded player. Its provider does not expose a direct video file to AcumenFx, so there is no downloadable file available from this source. You can try another player source if one is offered.";
     return;
   }
 
@@ -2727,8 +2734,10 @@ $("#player-download").addEventListener("click", async () => {
     document.body.append(link);
     link.click();
     link.remove();
+    downloadButton.textContent = "Download started";
     $("#player-note").textContent = "Your download has started.";
   } catch (error) {
+    downloadButton.textContent = "Download unavailable for this source";
     $("#player-note").textContent =
       "This video source does not permit direct downloading from AcumenFx.";
   } finally {
