@@ -1,0 +1,81 @@
+name: Validate community changes
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "workers/acumenfx-streaming-auth/src/worker.js"
+      - "workers/acumenfx-streaming-auth/migrations/**"
+      - ".github/workflows/validate-community.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Worker JavaScript syntax
+        run: node --check workers/acumenfx-streaming-auth/src/worker.js
+
+      - name: Check inline browser JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script([^>]*)>(.*?)</script\s*>", html, flags=re.I | re.S)
+          checked = 0
+          for attrs, source in scripts:
+              if not source.strip() or re.search(r"type\s*=\s*['\"]application/(json|ld\+json)", attrs, re.I):
+                  continue
+              with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8") as file:
+                  file.write(source)
+                  file.flush()
+                  subprocess.run(["node", "--check", file.name], check=True)
+              checked += 1
+          print(f"Checked {checked} inline JavaScript blocks.")
+          PY
+
+      - name: Validate community migration against existing table shapes
+        run: |
+          python3 - <<'PY'
+          import sqlite3
+          from pathlib import Path
+
+          db = sqlite3.connect(":memory:")
+          db.execute("PRAGMA foreign_keys = ON")
+          db.executescript("""
+            CREATE TABLE users (id TEXT PRIMARY KEY);
+            CREATE TABLE community_comments (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id TEXT,
+              FOREIGN KEY (user_id) REFERENCES users(id)
+            );
+            CREATE TABLE community_posts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              user_id TEXT NOT NULL,
+              FOREIGN KEY (user_id) REFERENCES users(id)
+            );
+            CREATE TABLE community_post_comments (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              post_id INTEGER NOT NULL,
+              user_id TEXT,
+              FOREIGN KEY (post_id) REFERENCES community_posts(id),
+              FOREIGN KEY (user_id) REFERENCES users(id)
+            );
+          """)
+          db.executescript(Path("workers/acumenfx-streaming-auth/migrations/0012_community_threads_and_media.sql").read_text())
+          print("Community migration applied successfully to the verified table shapes.")
+          PY
