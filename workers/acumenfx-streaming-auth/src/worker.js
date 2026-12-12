@@ -2143,13 +2143,13 @@ export default {
       if (auth.response) return auth.response;
       return privateJoinGroup(request, env, auth.user);
     }
-    const privateMessagesMatch = path.match(/^\\/api\\/private\\/chats\\/(\\d+)\\/messages$/);
+    const privateMessagesMatch = path.match(/^\/api\/private\/chats\/(\d+)\/messages$/);
     if (privateMessagesMatch && ["GET", "POST"].includes(request.method)) {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
       return privateChatMessages(request, env, auth.user, Number(privateMessagesMatch[1]));
     }
-    const privateInviteMatch = path.match(/^\\/api\\/private\\/groups\\/(\\d+)\\/invite$/);
+    const privateInviteMatch = path.match(/^\/api\/private\/groups\/(\d+)\/invite$/);
     if (privateInviteMatch && request.method === "POST") {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
