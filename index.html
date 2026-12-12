@@ -4411,8 +4411,9 @@ async function loadAccountLibrary() {
 
 function updateAccountNavigation(isSignedIn) {
   ["signin", "signup"].forEach(name => {
-    const button = document.querySelector(`[data-nav="${name}"]`);
-    if (button) button.hidden = isSignedIn;
+    document.querySelectorAll(`[data-nav="${name}"]`).forEach(button => {
+      button.hidden = isSignedIn;
+    });
   });
 }
 
@@ -5153,12 +5154,13 @@ restoreAccountSession();
         const currentToken = localStorage.getItem("acumenfx_session");
         if (currentToken) headers.Authorization = "Bearer " + currentToken;
         try {
-          const postResponse = await fetch(AUTH_API + "/api/community/comments", {
+          const postEndpoint = new URL("/api/community/comments", AUTH_API);
+          postEndpoint.searchParams.set("type", form.dataset.discussionType || "");
+          postEndpoint.searchParams.set("target_id", form.dataset.discussionTargetId || "");
+          const postResponse = await fetch(postEndpoint.toString(), {
             method: "POST",
             headers,
             body: JSON.stringify({
-              type: form.dataset.discussionType,
-              target_id: form.dataset.discussionTargetId,
               target_title: form.dataset.discussionTitle,
               guest_name: guestName ? guestName.value : "", body: message
             })
