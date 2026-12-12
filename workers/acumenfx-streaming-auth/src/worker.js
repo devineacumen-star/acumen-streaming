@@ -892,6 +892,22 @@ async function updateDisplayName(request, env) {
   }
 }
 
+async function updateBio(request, env) {
+  const body = await readBody(request);
+  if (!body || typeof body.bio !== "string") return json({ success: false, message: "Enter a short biography." }, 400);
+  const bio = body.bio.normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
+  if (bio.length > 300) return json({ success: false, message: "Your biography must be 300 characters or fewer." }, 400);
+  const user = await getSessionUser(request, env);
+  if (!user) return json({ success: false, message: "Your session is invalid or expired. Please sign in again." }, 401);
+  try {
+    await env.DB.prepare("UPDATE users SET bio = ?, updated_at = ? WHERE id = ?")
+      .bind(bio || null, Math.floor(Date.now() / 1000), user.id).run();
+    return json({ success: true, message: "Your biography has been updated.", bio });
+  } catch {
+    return json({ success: false, message: "Your biography could not be updated." }, 500);
+  }
+}
+
 async function updateProfilePicture(request, env) {
   const body = await readBody(request);
 
@@ -1805,7 +1821,7 @@ async function communityPosts(request, env, url) {
         )
         ORDER BY p.id DESC LIMIT 50
       `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer,
-        viewer, viewer, viewer, viewer, viewer, viewer, viewer).all();
+        viewer, viewer, viewer, viewer, viewer, viewer).all();
       return json({ success: true, posts: result.results || [] });
     } catch (error) {
       console.error("community feed read failed", String(error));
