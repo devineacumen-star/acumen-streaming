@@ -227,6 +227,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .player-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .player-choice{min-height:38px;padding:8px 12px;border:1px solid var(--line2);
   border-radius:8px;color:var(--ink);background:var(--card);font-size:12px}
+.player-download-action{display:block;width:100%;min-height:48px;margin:10px 0 8px;
+  font-size:14px;font-weight:800}
 .player-choice[aria-pressed="true"]{background:var(--accent);
   border-color:var(--accent);color:#111;font-weight:800}
 #player{width:100%;aspect-ratio:16/9;min-height:200px;max-height:75vh;
@@ -1145,9 +1147,11 @@ body.player-fullscreen-active {
           <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Src2</button>
           <button id="player-super-embed" class="player-choice" type="button" aria-pressed="false">Src3</button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
-          <button id="player-download" class="player-choice" type="button">↓ Download</button>
-        </div>
+                </div>
         <div id="player"></div>
+        <button id="player-download" class="btn btn-primary player-download-action" type="button">
+          ↓ Download movie
+        </button>
         <p id="player-note" class="note"></p>
       </div>
     </div>
