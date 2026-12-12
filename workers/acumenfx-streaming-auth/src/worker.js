@@ -638,6 +638,7 @@ async function getSessionUser(request, env) {
       users.password_hash,
       users.display_name,
       users.profile_picture,
+      users.bio,
       users.email_verified,
       users.created_at,
       users.updated_at
@@ -658,6 +659,7 @@ function publicProfile(user) {
     email: user.email,
     display_name: user.display_name || null,
     profile_picture: user.profile_picture || null,
+    bio: user.bio || "",
     email_verified: user.email_verified === 1,
     created_at: user.created_at,
     updated_at: user.updated_at
@@ -862,6 +864,7 @@ async function updateDisplayName(request, env) {
         email,
         display_name,
         profile_picture,
+        bio,
         email_verified,
         created_at,
         updated_at
@@ -887,6 +890,22 @@ async function updateDisplayName(request, env) {
       success: false,
       message: "Your profile could not be updated."
     }, 500);
+  }
+}
+
+async function updateBio(request, env) {
+  const body = await readBody(request);
+  if (!body || typeof body.bio !== "string") return json({ success: false, message: "Enter a short biography." }, 400);
+  const bio = body.bio.normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, "").trim();
+  if (bio.length > 300) return json({ success: false, message: "Your biography must be 300 characters or fewer." }, 400);
+  const user = await getSessionUser(request, env);
+  if (!user) return json({ success: false, message: "Your session is invalid or expired. Please sign in again." }, 401);
+  try {
+    await env.DB.prepare("UPDATE users SET bio = ?, updated_at = ? WHERE id = ?")
+      .bind(bio || null, Math.floor(Date.now() / 1000), user.id).run();
+    return json({ success: true, message: "Your biography has been updated.", bio });
+  } catch {
+    return json({ success: false, message: "Your biography could not be updated." }, 500);
   }
 }
 
@@ -1703,17 +1722,64 @@ async function communityComments(request, env, url) {
   }
 }
 
+async function canViewCommunityPost(env, postId, viewerId) {
+  const viewer = viewerId || "";
+  const row = await env.DB.prepare(`
+    SELECT p.id
+    FROM community_posts p
+    WHERE p.id = ? AND p.status = 'visible'
+      AND (
+        p.audience = 'public'
+        OR p.user_id = ?
+        OR (
+          ? <> '' AND p.audience = 'friends'
+          AND EXISTS (
+            SELECT 1 FROM friendships f
+            WHERE f.user_low_id = CASE WHEN p.user_id < ? THEN p.user_id ELSE ? END
+              AND f.user_high_id = CASE WHEN p.user_id < ? THEN ? ELSE p.user_id END
+          )
+        )
+        OR (
+          ? <> '' AND p.audience = 'friends_of_friends'
+          AND EXISTS (
+            SELECT 1
+            FROM friendships author_link
+            JOIN friendships viewer_link
+              ON (viewer_link.user_low_id = author_link.user_low_id OR viewer_link.user_high_id = author_link.user_low_id
+                  OR viewer_link.user_low_id = author_link.user_high_id OR viewer_link.user_high_id = author_link.user_high_id)
+            WHERE (author_link.user_low_id = p.user_id OR author_link.user_high_id = p.user_id)
+              AND (viewer_link.user_low_id = ? OR viewer_link.user_high_id = ?)
+          )
+        )
+        OR (
+          ? <> '' AND p.audience = 'custom'
+          AND EXISTS (SELECT 1 FROM community_post_audience_members a WHERE a.post_id = p.id AND a.user_id = ?)
+        )
+      )
+    LIMIT 1
+  `).bind(postId, viewer, viewer, pId(viewer), pId(viewer), pId(viewer), pId(viewer),
+    viewer, viewer, viewer, viewer, viewer).first();
+  return Boolean(row);
+}
+
+function pId(value) { return value; }
+
 async function communityPosts(request, env, url) {
+  const tokenHeader = request.headers.get("Authorization");
+  let user = null;
+  if (tokenHeader) {
+    user = await getSessionUser(request, env);
+    if (!user) return json({ success: false, message: "Please sign in again." }, 401);
+  }
+
   if (request.method === "GET") {
     const postId = Number(url.searchParams.get("post_id") || 0);
     if (postId) {
-      if (!Number.isSafeInteger(postId) || postId < 1) {
-        return json({ success: false, message: "Invalid post." }, 400);
-      }
+      if (!Number.isSafeInteger(postId) || postId < 1) return json({ success: false, message: "Invalid post." }, 400);
+      if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
       try {
         const result = await env.DB.prepare(`
-          SELECT c.id, c.post_id, c.author_name, c.body, c.created_at,
-                 u.username, u.profile_picture
+          SELECT c.id, c.post_id, c.author_name, c.body, c.created_at, u.username, u.profile_picture
           FROM community_post_comments c
           LEFT JOIN users u ON u.id = c.user_id
           WHERE c.post_id = ? AND c.status = 'visible'
@@ -1726,55 +1792,56 @@ async function communityPosts(request, env, url) {
     }
 
     try {
+      const viewer = user?.id || "";
       const result = await env.DB.prepare(`
-        SELECT p.id, p.author_name, p.author_username, p.body, p.created_at,
+        SELECT p.id, p.author_name, p.author_username, p.body, p.audience, p.created_at,
                u.profile_picture,
-               (SELECT COUNT(*) FROM community_post_comments c
-                WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
+               (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
         FROM community_posts p
         LEFT JOIN users u ON u.id = p.user_id
-        WHERE p.status = 'visible'
+        WHERE p.status = 'visible' AND (
+          p.audience = 'public' OR p.user_id = ?
+          OR (? <> '' AND p.audience = 'friends' AND EXISTS (
+            SELECT 1 FROM friendships f
+            WHERE f.user_low_id = CASE WHEN p.user_id < ? THEN p.user_id ELSE ? END
+              AND f.user_high_id = CASE WHEN p.user_id < ? THEN ? ELSE p.user_id END
+          ))
+          OR (? <> '' AND p.audience = 'friends_of_friends' AND EXISTS (
+            SELECT 1 FROM friendships a
+            JOIN friendships v ON
+              (v.user_low_id = a.user_low_id OR v.user_high_id = a.user_low_id OR
+               v.user_low_id = a.user_high_id OR v.user_high_id = a.user_high_id)
+            WHERE (a.user_low_id = p.user_id OR a.user_high_id = p.user_id)
+              AND (v.user_low_id = ? OR v.user_high_id = ?)
+          ))
+          OR (? <> '' AND p.audience = 'custom' AND EXISTS (
+            SELECT 1 FROM community_post_audience_members x WHERE x.post_id = p.id AND x.user_id = ?
+          ))
+        )
         ORDER BY p.id DESC LIMIT 50
-      `).all();
+      `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer,
+        viewer, viewer, viewer, viewer).all();
       return json({ success: true, posts: result.results || [] });
-    } catch {
+    } catch (error) {
+      console.error("community feed read failed", String(error));
       return json({ success: false, message: "The community feed could not be loaded." }, 500);
     }
   }
 
   const body = await readBody(request);
   const postId = Number(body?.post_id || 0);
-  const tokenHeader = request.headers.get("Authorization");
-  let user = null;
-  if (tokenHeader) {
-    user = await getSessionUser(request, env);
-    if (!user) return json({ success: false, message: "Please sign in again." }, 401);
-  }
-
   if (postId) {
     const message = String(body?.body || "").trim();
-    if (!Number.isSafeInteger(postId) || postId < 1) {
-      return json({ success: false, message: "Invalid post." }, 400);
-    }
-    if (!message || message.length > 1000) {
-      return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
-    }
+    if (!Number.isSafeInteger(postId) || postId < 1) return json({ success: false, message: "Invalid post." }, 400);
+    if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+    if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
     try {
-      if (!await checkRateLimit(request, env, "community-post-comment", 10)) {
-        return json({ success: false, message: "Too many comments. Please wait and try again." }, 429);
-      }
-      const post = await env.DB.prepare(
-        "SELECT id FROM community_posts WHERE id = ? AND status = 'visible'"
-      ).bind(postId).first();
-      if (!post) return json({ success: false, message: "This post is no longer available." }, 404);
+      if (!await checkRateLimit(request, env, "community-post-comment", 10)) return json({ success: false, message: "Too many comments. Please wait and try again." }, 429);
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipHash = await sha256(ip);
-      const authorName = user
-        ? String(user.display_name || user.username).slice(0, 40)
-        : String(body?.guest_name || "Guest").trim().slice(0, 24) || "Guest";
+      const authorName = user ? String(user.display_name || user.username).slice(0, 40) : String(body?.guest_name || "Guest").trim().slice(0, 24) || "Guest";
       await env.DB.prepare(`
-        INSERT INTO community_post_comments
-          (post_id, user_id, author_name, body, ip_hash, status, created_at)
+        INSERT INTO community_post_comments (post_id, user_id, author_name, body, ip_hash, status, created_at)
         VALUES (?, ?, ?, ?, ?, 'visible', ?)
       `).bind(postId, user?.id || null, authorName, message, ipHash, Math.floor(Date.now() / 1000)).run();
       return json({ success: true, message: "Your comment has been posted." });
@@ -1783,28 +1850,138 @@ async function communityPosts(request, env, url) {
     }
   }
 
-  if (!user) {
-    return json({ success: false, message: "Sign in with a verified account to publish a post." }, 401);
-  }
+  if (!user) return json({ success: false, message: "Sign in with a verified account to publish a post." }, 401);
   const message = String(body?.body || "").trim();
-  if (!message || message.length > 2000) {
-    return json({ success: false, message: "Write a post of up to 2,000 characters." }, 400);
-  }
+  const audience = String(body?.audience || "public");
+  const allowedAudiences = ["public", "friends", "friends_of_friends", "custom"];
+  if (!message || message.length > 2000) return json({ success: false, message: "Write a post of up to 2,000 characters." }, 400);
+  if (!allowedAudiences.includes(audience)) return json({ success: false, message: "Choose a valid post audience." }, 400);
+
   try {
-    if (!await checkRateLimit(request, env, "community-post-create", 5)) {
-      return json({ success: false, message: "Too many posts. Please wait and try again." }, 429);
+    if (!await checkRateLimit(request, env, "community-post-create", 5)) return json({ success: false, message: "Too many posts. Please wait and try again." }, 429);
+    let recipientIds = [];
+    if (audience === "custom") {
+      const usernames = Array.isArray(body?.audience_usernames)
+        ? [...new Set(body.audience_usernames.map(v => String(v || "").trim().replace(/^@/, "").toLowerCase()))]
+        : [];
+      if (!usernames.length || usernames.length > 50 || usernames.some(v => !/^[a-z0-9_]{3,24}$/.test(v))) {
+        return json({ success: false, message: "For a custom audience, enter 1 to 50 valid verified usernames." }, 400);
+      }
+      const marks = usernames.map(() => "?").join(",");
+      const found = await env.DB.prepare("SELECT id FROM users WHERE email_verified = 1 AND lower(username) IN (" + marks + ")").bind(...usernames).all();
+      if ((found.results || []).length !== usernames.length) return json({ success: false, message: "One or more custom audience members could not be found." }, 400);
+      recipientIds = found.results.map(row => row.id).filter(id => id !== user.id);
+      if (!recipientIds.length) return json({ success: false, message: "Choose at least one other member for a custom audience." }, 400);
     }
+    const now = Math.floor(Date.now() / 1000);
     const authorName = String(user.display_name || user.username).slice(0, 40);
-    await env.DB.prepare(`
-      INSERT INTO community_posts
-        (user_id, author_name, author_username, body, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 'visible', ?, ?)
-    `).bind(user.id, authorName, user.username, message,
-      Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)).run();
+    const created = await env.DB.prepare(`
+      INSERT INTO community_posts (user_id, author_name, author_username, body, audience, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'visible', ?, ?)
+    `).bind(user.id, authorName, user.username, message, audience, now, now).run();
+    const newPostId = created.meta?.last_row_id;
+    if (!newPostId) throw new Error("post_id_missing");
+    if (recipientIds.length) {
+      await env.DB.batch(recipientIds.map(id => env.DB.prepare(
+        "INSERT OR IGNORE INTO community_post_audience_members (post_id, user_id) VALUES (?, ?)"
+      ).bind(newPostId, id)));
+    }
     return json({ success: true, message: "Your post has been published." });
-  } catch {
+  } catch (error) {
+    console.error("community post create failed", String(error));
     return json({ success: false, message: "Your post could not be published." }, 500);
   }
+}
+
+async function communityMemberProfile(request, env, url, user) {
+  const username = String(url.searchParams.get("username") || "").trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid member username." }, 400);
+  try {
+    const member = await env.DB.prepare(`
+      SELECT id, username, display_name, profile_picture, bio, created_at
+      FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1
+    `).bind(username).first();
+    if (!member) return json({ success: false, message: "Verified member not found." }, 404);
+    let friendship = "none";
+    let requestId = null;
+    if (member.id === user.id) friendship = "self";
+    else {
+      const pair = [String(user.id), String(member.id)].sort();
+      const accepted = await env.DB.prepare("SELECT 1 AS ok FROM friendships WHERE user_low_id = ? AND user_high_id = ?").bind(pair[0], pair[1]).first();
+      if (accepted) friendship = "friends";
+      else {
+        const pending = await env.DB.prepare("SELECT id, requester_id FROM friend_requests WHERE status = 'pending' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)) LIMIT 1").bind(user.id, member.id, member.id, user.id).first();
+        if (pending) { friendship = pending.requester_id === user.id ? "outgoing" : "incoming"; requestId = pending.id; }
+      }
+    }
+    return json({ success: true, member: {
+      username: member.username, display_name: member.display_name || member.username,
+      profile_picture: member.profile_picture || null, bio: member.bio || "",
+      created_at: member.created_at, friendship, request_id: requestId
+    }});
+  } catch (error) {
+    console.error("community member profile failed", String(error));
+    return json({ success: false, message: "The member profile could not be loaded." }, 500);
+  }
+}
+
+async function communityFriends(request, env, user) {
+  if (request.method === "GET") {
+    try {
+      const pairRows = await env.DB.prepare(`
+        SELECT u.username, u.display_name, u.profile_picture
+        FROM friendships f JOIN users u ON u.id = CASE WHEN f.user_low_id = ? THEN f.user_high_id ELSE f.user_low_id END
+        WHERE f.user_low_id = ? OR f.user_high_id = ? ORDER BY u.username
+      `).bind(user.id, user.id, user.id).all();
+      const incoming = await env.DB.prepare(`
+        SELECT r.id, u.username, u.display_name, u.profile_picture, r.created_at
+        FROM friend_requests r JOIN users u ON u.id = r.requester_id
+        WHERE r.addressee_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 50
+      `).bind(user.id).all();
+      const outgoing = await env.DB.prepare(`
+        SELECT r.id, u.username, u.display_name, r.created_at
+        FROM friend_requests r JOIN users u ON u.id = r.addressee_id
+        WHERE r.requester_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 50
+      `).bind(user.id).all();
+      return json({ success: true, friends: pairRows.results || [], incoming: incoming.results || [], outgoing: outgoing.results || [] });
+    } catch {
+      return json({ success: false, message: "Your friends could not be loaded." }, 500);
+    }
+  }
+
+  const body = await readBody(request);
+  if (body?.action === "request") {
+    if (!await checkRateLimit(request, env, "community-friend-request:" + user.id, 10)) {
+      return json({ success: false, message: "Too many friend requests. Please wait and try again." }, 429);
+    }
+    const username = String(body.username || "").trim().replace(/^@/, "");
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid username." }, 400);
+    const target = await env.DB.prepare("SELECT id FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1").bind(username).first();
+    if (!target || target.id === user.id) return json({ success: false, message: "That member cannot receive this friend request." }, 404);
+    const pair = [String(user.id), String(target.id)].sort();
+    const exists = await env.DB.prepare("SELECT 1 AS ok FROM friendships WHERE user_low_id = ? AND user_high_id = ?").bind(pair[0], pair[1]).first();
+    if (exists) return json({ success: false, message: "You are already friends." }, 409);
+    const pending = await env.DB.prepare("SELECT id, requester_id FROM friend_requests WHERE status = 'pending' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)) LIMIT 1").bind(user.id,target.id,target.id,user.id).first();
+    if (pending) return json({ success: false, message: pending.requester_id === user.id ? "Your friend request is already pending." : "This member has already sent you a request. Open your incoming requests to accept it." }, 409);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare("INSERT INTO friend_requests (requester_id, addressee_id, status, created_at, updated_at) VALUES (?, ?, 'pending', ?, ?)").bind(user.id,target.id,now,now).run();
+    return json({ success: true, message: "Friend request sent." });
+  }
+  if (body?.action === "respond") {
+    const requestId = Number(body.request_id);
+    const decision = String(body.decision || "");
+    if (!Number.isSafeInteger(requestId) || requestId < 1 || !["accept","decline"].includes(decision)) return json({ success: false, message: "Invalid friend request response." }, 400);
+    const requestRow = await env.DB.prepare("SELECT id, requester_id, addressee_id FROM friend_requests WHERE id = ? AND status = 'pending' AND addressee_id = ?").bind(requestId,user.id).first();
+    if (!requestRow) return json({ success: false, message: "That friend request is no longer available." }, 404);
+    const now = Math.floor(Date.now() / 1000);
+    if (decision === "accept") {
+      const pair = [String(user.id),String(requestRow.requester_id)].sort();
+      await env.DB.prepare("INSERT OR IGNORE INTO friendships (user_low_id, user_high_id, created_at) VALUES (?, ?, ?)").bind(pair[0],pair[1],now).run();
+    }
+    await env.DB.prepare("UPDATE friend_requests SET status = ?, updated_at = ? WHERE id = ?").bind(decision === "accept" ? "accepted" : "declined",now,requestId).run();
+    return json({ success: true, message: decision === "accept" ? "Friend request accepted." : "Friend request declined." });
+  }
+  return json({ success: false, message: "Unsupported friends action." }, 400);
 }
 
 async function reportCommunityPost(request, env) {
@@ -2100,6 +2277,22 @@ export default {
 
     if (path === "/api/me/display-name" && request.method === "POST") {
       return updateDisplayName(request, env);
+    }
+
+    if (path === "/api/me/bio" && request.method === "POST") {
+      return updateBio(request, env);
+    }
+
+    if (path === "/api/community/members" && request.method === "GET") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return communityMemberProfile(request, env, url, auth.user);
+    }
+
+    if (path === "/api/community/friends" && ["GET", "POST"].includes(request.method)) {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return communityFriends(request, env, auth.user);
     }
 
     if (path === "/api/me/profile-picture" && request.method === "POST") {

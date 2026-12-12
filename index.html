@@ -662,6 +662,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .community-post-comment-form input{min-height:38px;border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--ink);padding:8px 10px;font:inherit;font-size:12px}
 .community-post-comment-form textarea{min-height:66px}
 .community-empty{padding:24px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:12px;font-size:12px}
+.community-compose select,.community-compose input,.community-compose textarea,.community-member-search input,.profile-bio-form textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);font:inherit;font-size:13px}
+.community-compose label,.profile-bio-form label{display:block;margin:10px 0 6px;color:var(--muted);font-size:12px;font-weight:600}
+.community-member-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.community-member-search #community-member-search-results{grid-column:1/-1}
+.community-member-search #community-member-search-results button{display:block;width:100%;padding:9px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink)}
+.profile-bio-form{display:grid;gap:8px;margin:18px 0}
+.profile-bio-form .note{min-height:18px}
+.community-member-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:8px 0}
+
 
 /* AcumenFx Account Pages */
 
@@ -1352,15 +1361,39 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
     <header class="community-page-head">
       <h1>Community</h1>
       <p>Share your thoughts, meet other members and join the conversation.</p>
+      <div class="community-member-search">
+        <input id="community-member-search" type="search" maxlength="40" placeholder="Find a verified member by username or name">
+        <button id="community-member-search-button" class="btn btn-ghost" type="button">Find Members</button>
+        <div id="community-member-search-results"></div>
+      </div>
     </header>
     <section class="community-compose" aria-label="Create a community post">
       <h2>Share something with the community</h2>
       <p id="community-compose-note">Sign in with your verified account to publish a post.</p>
       <form id="community-post-form" hidden>
         <textarea name="body" maxlength="2000" placeholder="What would you like to share?" required></textarea>
+        <label for="community-post-audience">Who can see this post?</label>
+        <select id="community-post-audience" name="audience">
+          <option value="public">Public</option>
+          <option value="friends">Friends</option>
+          <option value="friends_of_friends">Friends of Friends</option>
+          <option value="custom">Selected Members</option>
+        </select>
+        <input id="community-post-audience-members" name="audience_usernames" maxlength="1200" placeholder="Selected usernames, separated by commas" hidden>
         <button type="submit">Publish post</button>
       </form>
       <button id="community-signin" class="btn btn-ghost" type="button" data-nav="signin">Sign in to publish</button>
+    </section>
+    <section id="community-friends-panel" class="community-compose" hidden>
+      <h2>Friend requests</h2>
+      <div id="community-friend-requests"></div>
+      <h2>Your friends</h2>
+      <div id="community-friends-list"></div>
+      <p id="community-friends-status" class="note"></p>
+    </section>
+    <section id="community-member-panel" class="community-compose" hidden>
+      <button id="community-member-back" class="btn btn-ghost" type="button">Back to Community</button>
+      <div id="community-member-details"></div>
     </section>
     <p id="community-feed-status" class="note" role="status" aria-live="polite">Loading community posts…</p>
     <div id="community-feed-list" class="community-feed-list"></div>
@@ -1607,6 +1640,13 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
       <p>Account status: <span id="profile-status">Loading...</span></p>
       <p>Member since: <span id="profile-joined">Loading...</span></p>
     </div>
+
+    <form id="profile-bio-form" class="profile-bio-form">
+      <label for="profile-bio">About me</label>
+      <textarea id="profile-bio" maxlength="300" rows="3" placeholder="Tell other members a little about yourself."></textarea>
+      <button class="btn btn-ghost" type="submit">Save Biography</button>
+      <p id="profile-bio-status" class="note" role="status"></p>
+    </form>
 
     <button class="btn btn-ghost" id="edit-profile" type="button">
       Edit Profile
@@ -4341,8 +4381,6 @@ function renderAccountProfile(user) {
   document.getElementById("profile-registered-username").textContent =
     `Username: ${user.username}`;
   document.getElementById("profile-email").textContent = user.email;
-  document.getElementById("member-home-name").textContent = displayName;
-  document.getElementById("member-home-greeting").textContent = greeting;
   document.getElementById("profile-status").textContent =
     user.email_verified ? "Verified" : "Not verified";
 
@@ -4352,6 +4390,8 @@ function renderAccountProfile(user) {
   renderProfileAvatar(displayName, user.username, user.profile_picture);
   document.getElementById("profile-display-name").value =
     user.display_name || "";
+  const bioField = document.getElementById("profile-bio");
+  if (bioField) bioField.value = user.bio || "";
 }
 
 function clearAccountLibrary() {
@@ -5161,7 +5201,10 @@ function openCommunityPage() {
   Array.from(main.children).forEach(section => { section.hidden = section !== page; });
   page.hidden = false;
   activateNav("community");
+  document.getElementById("community-member-panel").hidden=true;
+  document.getElementById("community-feed-list").hidden=false;
   loadCommunityFeed();
+  loadCommunityFriendRequests();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -5182,12 +5225,12 @@ async function loadCommunityFeed() {
   postForm.hidden = !token;
   signIn.hidden = Boolean(token);
   note.textContent = token
-    ? "Posts are public and can be seen by everyone."
-    : "You can read and comment as a guest. A verified account is required to publish posts.";
+    ? "Share a post with the audience you choose."
+    : "You can read public posts and comment as a guest. A verified account is required to publish posts.";
   status.textContent = "Loading community posts…";
   list.replaceChildren();
   try {
-    const result = await accountRequest("/api/community/posts");
+    const result = await accountRequest("/api/community/posts", null, token);
     if (!result.posts.length) {
       status.textContent = "";
       list.append(communityNode("div","community-empty","There are no posts yet. Be the first to start a conversation."));
@@ -5206,11 +5249,16 @@ async function loadCommunityFeed() {
         avatar.append(image);
       } else avatar.textContent = String(post.author_name || "A").slice(0,1).toUpperCase();
       const author = communityNode("div","");
-      author.append(communityNode("div","community-post-author",post.author_name || "Member"));
+      const profileButton=communityNode("button","community-post-author",post.author_name || "Member");
+      profileButton.type="button";
+      profileButton.addEventListener("click",()=>openCommunityMember(post.author_username));
+      author.append(profileButton);
       if (post.author_username) author.append(communityNode("div","community-post-date","@"+post.author_username));
       author.append(communityNode("div","community-post-date",new Date(post.created_at*1000).toLocaleString()));
       head.append(avatar,author);
       card.append(head,communityNode("p","community-post-body",post.body));
+      const audienceNames={public:"Public",friends:"Friends",friends_of_friends:"Friends of Friends",custom:"Selected Members"};
+      card.append(communityNode("div","community-post-date","Visible to: "+(audienceNames[post.audience]||"Public")));
       const actions=communityNode("div","community-post-actions");
       const commentsButton=communityNode("button","","Comments ("+Number(post.comments_count||0)+")");
       commentsButton.type="button";
@@ -5238,7 +5286,7 @@ async function loadCommunityFeed() {
         if(commentsArea.hidden||commentsLoaded)return;
         commentsStatus.textContent="Loading comments…";
         try{
-          const data=await accountRequest("/api/community/posts?post_id="+encodeURIComponent(post.id));
+          const data=await accountRequest("/api/community/posts?post_id="+encodeURIComponent(post.id),null,token);
           commentsList.replaceChildren();
           if(!data.comments.length)commentsStatus.textContent="No comments yet. Start the conversation.";
           else{
@@ -5276,13 +5324,130 @@ async function loadCommunityFeed() {
   }
 }
 
+document.getElementById("community-member-search-button")?.addEventListener("click",async()=>{
+  const input=document.getElementById("community-member-search");
+  const results=document.getElementById("community-member-search-results");
+  const query=input.value.trim();
+  results.replaceChildren();
+  if(query.length<2){results.textContent="Enter at least two characters.";return;}
+  const token=localStorage.getItem("acumenfx_session");
+  if(!token){results.textContent="Sign in with a verified account to find members.";return;}
+  results.textContent="Searching…";
+  try{
+    const data=await accountRequest("/api/private/members?q="+encodeURIComponent(query),null,token);
+    results.replaceChildren();
+    if(!data.members.length){results.textContent="No verified members found.";return;}
+    data.members.forEach(member=>{
+      const button=communityNode("button","",member.display_name||member.username);
+      button.type="button";button.addEventListener("click",()=>openCommunityMember(member.username));results.append(button);
+    });
+  }catch(error){results.textContent=error.message;}
+});
+
+document.getElementById("community-post-audience")?.addEventListener("change",event=>{
+  const field=document.getElementById("community-post-audience-members");
+  if(field){field.hidden=event.target.value!=="custom";field.required=event.target.value==="custom";}
+});
+
+async function loadCommunityFriendRequests(){
+  const panel=document.getElementById("community-friends-panel");
+  const list=document.getElementById("community-friend-requests");
+  const status=document.getElementById("community-friends-status");
+  const token=localStorage.getItem("acumenfx_session");
+  panel.hidden=!token;
+  if(!token)return;
+  list.replaceChildren();
+  try{
+    const result=await accountRequest("/api/community/friends",null,token);
+    const friendsList=document.getElementById("community-friends-list");
+    friendsList.replaceChildren();
+    (result.friends||[]).forEach(friend=>{
+      const friendButton=communityNode("button","",friend.display_name||friend.username);
+      friendButton.type="button";
+      friendButton.addEventListener("click",()=>openCommunityMember(friend.username));
+      friendsList.append(friendButton);
+    });
+    if(!result.incoming.length){status.textContent="No new friend requests.";return;}
+    status.textContent="";
+    result.incoming.forEach(request=>{
+      const row=communityNode("div","community-post-comment");
+      row.append(communityNode("strong","",request.display_name||request.username));
+      row.append(communityNode("span","community-post-date"," @"+request.username));
+      ["accept","decline"].forEach(decision=>{
+        const button=communityNode("button","",decision==="accept"?"Accept":"Decline");
+        button.type="button";
+        button.addEventListener("click",async()=>{
+          button.disabled=true;
+          try{const response=await accountRequest("/api/community/friends",{action:"respond",request_id:request.id,decision},token);status.textContent=response.message;await loadCommunityFriendRequests();}
+          catch(error){status.textContent=error.message;button.disabled=false;}
+        });
+        row.append(button);
+      });
+      list.append(row);
+    });
+  }catch(error){status.textContent=error.message;}
+}
+
+async function openCommunityMember(username){
+  if(!username)return;
+  const panel=document.getElementById("community-member-panel");
+  const details=document.getElementById("community-member-details");
+  const list=document.getElementById("community-feed-list");
+  const token=localStorage.getItem("acumenfx_session");
+  if(!token){document.getElementById("community-feed-status").textContent="Sign in with a verified account to view member profiles.";return;}
+  panel.hidden=false;list.hidden=true;details.textContent="Loading member profile…";
+  try{
+    const result=await accountRequest("/api/community/members?username="+encodeURIComponent(username),null,token);
+    const member=result.member;details.replaceChildren();
+    const heading=communityNode("h2","",member.display_name);
+    const handle=communityNode("p","community-post-date","@"+member.username);
+    details.append(heading,handle);
+    if(member.profile_picture){const avatar=document.createElement("img");avatar.className="community-member-avatar";avatar.src=member.profile_picture;avatar.alt="Profile picture";details.append(avatar);}
+    const bio=communityNode("p","",member.bio||"This member hasn't added a biography yet.");
+    details.append(bio);
+    const button=communityNode("button","btn btn-primary","");
+    button.type="button";
+    if(member.friendship==="self"){button.textContent="This is your profile";button.disabled=true;}
+    else if(member.friendship==="friends"){button.textContent="Friends";button.disabled=true;}
+    else if(member.friendship==="outgoing"){button.textContent="Friend request sent";button.disabled=true;}
+    else if(member.friendship==="incoming"){button.textContent="Check your friend requests";button.disabled=true;}
+    else{button.textContent="Add Friend";button.addEventListener("click",async()=>{button.disabled=true;try{const r=await accountRequest("/api/community/friends",{action:"request",username:member.username},token);button.textContent="Friend request sent";}catch(error){button.textContent=error.message;button.disabled=false;}});}
+    details.append(button);
+    const message=communityNode("button","btn btn-ghost","Message");
+    message.type="button";
+    message.addEventListener("click",async()=>{
+      try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}
+      catch(error){document.getElementById("community-feed-status").textContent=error.message;}
+    });
+    details.append(message);
+  }catch(error){details.textContent=error.message;}
+}
+document.getElementById("community-member-back")?.addEventListener("click",()=>{
+  document.getElementById("community-member-panel").hidden=true;
+  document.getElementById("community-feed-list").hidden=false;
+});
+document.getElementById("profile-bio-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('[type="submit"]'),status=document.getElementById("profile-bio-status");
+  button.disabled=true;status.textContent="Saving…";
+  try{const result=await accountRequest("/api/me/bio",{bio:document.getElementById("profile-bio").value},localStorage.getItem("acumenfx_session"));status.textContent=result.message;}
+  catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
 document.getElementById("community-post-form")?.addEventListener("submit",async event=>{
   event.preventDefault();
   const form=event.currentTarget,button=form.querySelector('[type="submit"]');
   const status=document.getElementById("community-feed-status");
   button.disabled=true;button.textContent="Publishing…";
   try{
-    const result=await accountRequest("/api/community/posts",{body:form.elements.body.value},localStorage.getItem("acumenfx_session"));
+    const audience=form.elements.audience.value;
+    const audienceUsernames=audience==="custom"
+      ? form.elements.audience_usernames.value.split(",").map(value=>value.trim().replace(/^@/,"")).filter(Boolean)
+      : [];
+    const result=await accountRequest("/api/community/posts",{
+      body:form.elements.body.value,audience,audience_usernames:audienceUsernames
+    },localStorage.getItem("acumenfx_session"));
     form.reset();status.textContent=result.message;await loadCommunityFeed();
   }catch(error){status.textContent=error.message;}
   finally{button.disabled=false;button.textContent="Publish post";}
