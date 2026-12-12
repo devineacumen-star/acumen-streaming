@@ -271,15 +271,26 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 
 .bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  padding:6px 8px calc(6px + env(safe-area-inset-bottom));
-  background:rgba(7,10,10,.97);border-top:1px solid var(--line);backdrop-filter:blur(12px)}
+  grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:2px;
+  padding:7px 7px calc(7px + env(safe-area-inset-bottom));
+  background:rgba(7,10,10,.98);border-top:1px solid var(--line);backdrop-filter:blur(14px)}
 .bottom button{border:0;background:transparent;color:var(--muted);font-size:10px;
-  display:flex;flex-direction:column;align-items:center;gap:3px;
-  min-width:0;padding:5px 4px;border-radius:8px}
-.bottom button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap}
-.bottom button[aria-current]{color:var(--ink);background:#ffffff0c}
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  min-width:0;min-height:48px;padding:5px 2px;border-radius:10px;font-weight:650}
+.bottom button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bottom button .nav-icon{font-size:19px;line-height:20px;font-weight:500}
+.bottom button[aria-current]{color:var(--accent);background:#ffb08d12}
+.bottom button:focus-visible,.nav-more-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nav-more-menu{position:fixed;right:10px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:31;
+  width:min(230px,calc(100vw - 20px));padding:7px;border:1px solid var(--line2);
+  border-radius:14px;background:#111915;box-shadow:0 12px 36px #0009}
+.nav-more-menu[hidden]{display:none}
+.nav-more-menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;
+  padding:9px 11px;border:0;border-radius:9px;background:transparent;color:var(--ink);
+  text-align:left;font-size:12px}
+.nav-more-menu button:hover{background:#ffffff0c}
+.nav-more-icon{width:22px;color:var(--accent);font-size:17px;text-align:center}
+@media(max-width:360px){.bottom{padding-left:3px;padding-right:3px}.bottom button{font-size:9px}.bottom button .nav-icon{font-size:17px}}
 .empty{border:1px dashed var(--line);border-radius:10px;padding:18px;
   color:var(--muted);font-size:13px;text-align:center}
 .mode-bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
@@ -378,6 +389,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .advertise-email a { color:var(--accent); overflow-wrap:anywhere; }
 .advertise-note { color:var(--muted); font-size:10px; line-height:1.6; margin-top:14px; }
 @media(max-width:650px){ .advertise-grid { grid-template-columns:1fr; } }
+.advertise-pricing { margin:26px 0 16px; }
+.advertise-section-heading { max-width:680px; margin-bottom:14px; }
+.advertise-section-heading h2 { margin:6px 0; font-family:Georgia,serif; font-size:clamp(22px,5vw,30px); }
+.advertise-section-heading>p:last-child { color:var(--muted); font-size:12px; line-height:1.7; }
+.advertise-price-card { display:flex; flex-direction:column; align-items:flex-start; }
+.advertise-price-card h3 { margin:2px 0 8px; font-size:28px; color:var(--ink); }
+.advertise-price-card h3 small { color:var(--muted); font-size:11px; font-weight:500; }
+.advertise-tier { margin:0 0 8px!important; color:var(--accent)!important; font-size:10px!important; font-weight:900; letter-spacing:.12em; }
+.advertise-price-card ul { padding-left:18px; margin:4px 0 18px; color:#c7d2ca; font-size:11px; line-height:1.8; }
+.advertise-price-card .btn { margin-top:auto; }
+.advertise-price-featured { border-color:var(--accent); }
+.advertise-affiliate { margin:14px 0; }
+
 
 /* ---------- Football fixtures layout ---------- */
 #football-page .section:first-child { margin-top: 22px; }
@@ -1622,7 +1646,7 @@ body.player-fullscreen-active {
   <div class="advertise-hero">
     <p class="kicker">PARTNER WITH ACUMENFX</p>
     <h1 class="advertise-title">Advertise With Us</h1>
-    <p class="advertise-intro">Put your brand in front of an audience interested in entertainment, movies, series and football.</p>
+    <p class="advertise-intro">Put your brand in front of a wider audience and create opportunities to grow your business.</p>
     <a class="btn btn-accent" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Advertising%20Enquiry">Enquire About Advertising</a>
   </div>
 
@@ -1641,6 +1665,56 @@ body.player-fullscreen-active {
     </article>
   </div>
 
+  <section class="advertise-pricing" aria-labelledby="advertise-pricing-title">
+    <div class="advertise-section-heading">
+      <p class="kicker">INTRODUCTORY LAUNCH RATES</p>
+      <h2 id="advertise-pricing-title">Simple sponsorship packages</h2>
+      <p>Starting prices for approved brand placements on AcumenFx original promotional and editorial areas. Every campaign is agreed before publication.</p>
+    </div>
+    <div class="advertise-grid">
+      <article class="advertise-card advertise-price-card">
+        <p class="advertise-tier">STARTER</p>
+        <h3>$25 <small>/ week</small></h3>
+        <p>For businesses trying AcumenFx for the first time.</p>
+        <ul>
+          <li>Brand name and short description</li>
+          <li>One clickable website link</li>
+          <li>Placement on the Advertise page</li>
+        </ul>
+        <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Starter%20Package">Choose Starter</a>
+      </article>
+      <article class="advertise-card advertise-price-card advertise-price-featured">
+        <p class="advertise-tier">FEATURED</p>
+        <h3>$75 <small>/ month</small></h3>
+        <p>For brands seeking a more visible presence.</p>
+        <ul>
+          <li>Everything in Starter</li>
+          <li>Featured brand card in an approved original-content area</li>
+          <li>One campaign link and short call to action</li>
+        </ul>
+        <a class="btn btn-accent" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Featured%20Package">Choose Featured</a>
+      </article>
+      <article class="advertise-card advertise-price-card">
+        <p class="advertise-tier">FOOTBALL PARTNER</p>
+        <h3>$150 <small>/ month</small></h3>
+        <p>For brands interested in original football coverage.</p>
+        <ul>
+          <li>Featured sponsor acknowledgement on selected original football articles or previews</li>
+          <li>Brand description and website link</li>
+          <li>Campaign placement agreed in advance</li>
+        </ul>
+        <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Football%20Partner%20Package">Discuss Football Sponsorship</a>
+      </article>
+    </div>
+    <p class="advertise-note">These are introductory list prices, not audience or impression guarantees. Final placement, duration and availability are confirmed in writing. No sponsor placement is promised inside third-party video or stream players.</p>
+  </section>
+
+  <section class="advertise-contact advertise-affiliate">
+    <h2>Affiliate partnerships</h2>
+    <p>Affiliate collaborations are discussed individually. If accepted, qualifying links will be clearly identified. There is no fixed placement fee for this option; commission terms must be agreed with the partner first.</p>
+    <a class="btn btn-ghost" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Affiliate%20Partnership">Discuss an Affiliate Partnership</a>
+  </section>
+
   <div class="advertise-contact">
     <h2>Let's discuss a partnership</h2>
     <p>Tell us about your brand, product or campaign. We'll discuss suitable opportunities and requirements.</p>
@@ -1652,17 +1726,19 @@ body.player-fullscreen-active {
 
 </main>
 
+<div class="nav-more-menu" id="nav-more-menu" hidden aria-label="More navigation">
+  <button data-nav="profile" type="button"><span class="nav-more-icon">♙</span>My Profile</button>
+  <button data-nav="advertise" type="button"><span class="nav-more-icon">◇</span>Advertise With Us</button>
+  <button data-nav="signin" type="button"><span class="nav-more-icon">↪</span>Sign In</button>
+  <button data-nav="signup" type="button"><span class="nav-more-icon">＋</span>Create Account</button>
+</div>
 <nav class="bottom" aria-label="Main navigation">
-
-  <button data-nav="home" aria-current="page" type="button">⌂<span>Home</span></button>
-  <button data-nav="movies" type="button">◫<span>Movies</span></button>
-  <button data-nav="tv" type="button">▭<span>TV</span></button>
-  <button data-nav="mylist" type="button">♡<span>My List</span></button>
-  <button data-nav="football" type="button">⚽<span>Football</span></button>
-  <button data-nav="profile" type="button">♙<span>My Profile</span></button>
-  <button data-nav="signin" type="button">♙<span>Sign In</span></button>
-  <button data-nav="signup" type="button">＋<span>Create Account</span></button>
-  <button data-nav="advertise" type="button">◇<span>Advertise</span></button>
+  <button data-nav="home" aria-current="page" type="button"><span class="nav-icon">⌂</span><span>Home</span></button>
+  <button data-nav="movies" type="button"><span class="nav-icon">▣</span><span>Movies</span></button>
+  <button data-nav="tv" type="button"><span class="nav-icon">▤</span><span>TV Shows</span></button>
+  <button data-nav="mylist" type="button"><span class="nav-icon">♡</span><span>My List</span></button>
+  <button data-nav="football" type="button"><span class="nav-icon">⚽</span><span>Football</span></button>
+  <button id="nav-more-button" type="button" aria-expanded="false" aria-controls="nav-more-menu"><span class="nav-icon">•••</span><span>More</span></button>
 </nav>
 
 <script>
@@ -2979,7 +3055,20 @@ document.querySelectorAll("[data-mode]").forEach(button => {
   });
 });
 
+const moreNavButton = document.getElementById("nav-more-button");
+const moreNavMenu = document.getElementById("nav-more-menu");
+if (moreNavButton && moreNavMenu) {
+  moreNavButton.addEventListener("click", () => {
+    const willOpen = moreNavMenu.hidden;
+    moreNavMenu.hidden = !willOpen;
+    moreNavButton.setAttribute("aria-expanded", String(willOpen));
+  });
+}
 document.addEventListener("click", event => {
+  if (!event.target.closest("#nav-more-button") && !event.target.closest("#nav-more-menu")) {
+    if (moreNavMenu) moreNavMenu.hidden = true;
+    if (moreNavButton) moreNavButton.setAttribute("aria-expanded", "false");
+  }
   const nav = event.target.closest("[data-nav]");
   if (nav) {
     activateNav(nav.dataset.nav);
