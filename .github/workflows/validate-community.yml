@@ -57,7 +57,7 @@ jobs:
           db = sqlite3.connect(":memory:")
           db.execute("PRAGMA foreign_keys = ON")
           db.executescript("""
-            CREATE TABLE users (id TEXT PRIMARY KEY);
+            CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT);
             CREATE TABLE community_comments (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               user_id TEXT,
@@ -66,6 +66,8 @@ jobs:
             CREATE TABLE community_posts (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               user_id TEXT NOT NULL,
+              audience TEXT NOT NULL DEFAULT 'public',
+              status TEXT NOT NULL DEFAULT 'visible',
               FOREIGN KEY (user_id) REFERENCES users(id)
             );
             CREATE TABLE community_post_comments (
@@ -77,5 +79,12 @@ jobs:
             );
           """)
           db.executescript(Path("workers/acumenfx-streaming-auth/migrations/0012_community_threads_and_media.sql").read_text())
-          print("Community migration applied successfully to the verified table shapes.")
+          db.execute("INSERT INTO users (id, username) VALUES ('member-1', 'member_one')")
+          db.execute("INSERT INTO community_posts (user_id, audience) VALUES ('member-1', 'friends')")
+          db.executescript(Path("workers/acumenfx-streaming-auth/migrations/0013_member_profiles_and_privacy.sql").read_text())
+          migrated = db.execute("SELECT audience_v2 FROM community_posts LIMIT 1").fetchone()
+          assert migrated == ("friends",), migrated
+          columns = {row[1] for row in db.execute("PRAGMA table_info(users)")}
+          assert {"nationality", "gender", "date_of_birth", "profile_visibility"}.issubset(columns)
+          print("Community and member privacy migrations applied successfully; existing post audiences were preserved.")
           PY
