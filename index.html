@@ -5109,13 +5109,13 @@ restoreAccountSession();
         : "No comments yet. Be the first to share your thoughts.";
       if (comments.length) {
         list.append(buildCommunityCommentThread(comments, {
-          reply: async (comment, body) => {
+          reply: async (comment, body, media_id) => {
             const currentToken=localStorage.getItem("acumenfx_session");
             if (!currentToken) throw new Error("Sign in to reply to a comment.");
             const headers={"Content-Type":"application/json",Authorization:"Bearer "+currentToken};
             const replyUrl=new URL("/api/community/comments",AUTH_API);
             replyUrl.searchParams.set("type",type);replyUrl.searchParams.set("target_id",targetId);
-            const response=await fetch(replyUrl.toString(),{method:"POST",headers,body:JSON.stringify({target_title:title,parent_id:comment.id,body})});
+            const response=await fetch(replyUrl.toString(),{method:"POST",headers,body:JSON.stringify({target_title:title,parent_id:comment.id,body,media_id})});
             const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||"Reply failed.");
             await loadCommunityComments(containerId,type,targetId,title);
           },
@@ -5149,13 +5149,15 @@ restoreAccountSession();
         const textArea = form.elements.body;
         const guestName = form.elements.guest_name;
         const message = String(textArea.value || "").trim();
-        if (!message) return;
+        const attachmentInput = form.elements.attachment;
+        if (!message && !(attachmentInput && attachmentInput.files[0])) return;
         submit.disabled = true;
         submit.textContent = "Posting…";
         const headers = { "Content-Type": "application/json" };
         const currentToken = localStorage.getItem("acumenfx_session");
         if (currentToken) headers.Authorization = "Bearer " + currentToken;
         try {
+          const uploaded = attachmentInput && attachmentInput.files[0] ? await uploadCommunityMedia(attachmentInput.files[0]) : null;
           const postEndpoint = new URL("/api/community/comments", AUTH_API);
           postEndpoint.searchParams.set("type", form.dataset.discussionType || "");
           postEndpoint.searchParams.set("target_id", form.dataset.discussionTargetId || "");
@@ -5164,13 +5166,14 @@ restoreAccountSession();
             headers,
             body: JSON.stringify({
               target_title: form.dataset.discussionTitle,
-              guest_name: guestName ? guestName.value : "", body: message
+              guest_name: guestName ? guestName.value : "", body: message, media_id: uploaded?.id
             })
           });
           const postResult = await postResponse.json();
           if (!postResponse.ok || !postResult.success) throw new Error(postResult.message || "Comment could not be posted.");
           textArea.value = "";
           if (guestName) guestName.value = "";
+          if (attachmentInput) attachmentInput.value = "";
           await loadCommunityComments(containerId, type, targetId, title);
           const refreshed = communityElement(document.getElementById(containerId), ".community-comments-status");
           if (refreshed) refreshed.textContent = postResult.message;
