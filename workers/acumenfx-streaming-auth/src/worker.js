@@ -1719,7 +1719,7 @@ async function communityComments(request, env, url) {
   if (request.method === "GET") {
     try {
       const result = await env.DB.prepare(`
-        SELECT c.id, c.parent_id, c.author_name, c.body, c.created_at, c.edited_at,
+        SELECT c.id, c.parent_id, CASE WHEN c.user_id IS NOT NULL THEN u.username ELSE c.author_name END AS author_name, c.body, c.created_at, c.edited_at,
                c.media_id, cm.content_type AS media_content_type, cm.original_name AS media_original_name, c.content_type,
                u.username, c.user_id
         FROM community_comments c
