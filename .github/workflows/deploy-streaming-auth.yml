@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "workers/acumenfx-streaming-auth/src/worker.js"
+      - ".github/workflows/deploy-streaming-auth.yml"
 
 permissions:
   contents: read
