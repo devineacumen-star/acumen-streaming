@@ -1069,6 +1069,9 @@ body.player-fullscreen-active {
 
 
 .community-comments{margin:24px 0 34px;padding:18px;border:1px solid var(--line2);border-radius:12px;background:#101514}
+.community-discussion-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--accent);padding:9px 12px;font:inherit;font-size:12px;font-weight:800;text-align:left}
+.community-discussion-content{padding-top:12px}
+.community-comments-toggle{border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--accent);padding:8px 11px;font:inherit;font-size:11px;font-weight:800}
 .community-comments h3{margin:0 0 6px;font-size:16px}
 .community-comments-intro,.community-comments-status{color:var(--muted);font-size:11px;line-height:1.5}
 .community-comments-form{display:grid;gap:9px;margin:14px 0}
@@ -1351,6 +1354,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
   </div>
 
   <section id="detail-comments" class="community-comments" aria-label="Public comments">
+    <button class="community-discussion-toggle" type="button" aria-expanded="false">💬  Show comments</button>
+    <div class="community-discussion-content" hidden>
     <h3>Community comments</h3>
     <p class="community-comments-intro">Share your thoughts about this title. Everyone can join the discussion.</p>
     <p class="community-comments-status" role="status">Loading comments…</p>
@@ -1361,6 +1366,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
       <button type="submit">Post comment</button>
     </form>
     <div class="community-comments-list"></div>
+    </div>
   </section>
 
 </section>
@@ -1502,6 +1508,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 </div>
       <div id="football-watch-links" class="mode-bar"></div>
       <section id="football-comments" class="community-comments" aria-label="Public match comments">
+        <button class="community-discussion-toggle" type="button" aria-expanded="false">💬  Show match comments</button>
+        <div class="community-discussion-content" hidden>
         <h3>Match discussion</h3>
         <p class="community-comments-intro">Share your thoughts about this match. Everyone can join the discussion.</p>
         <p class="community-comments-status" role="status">Open a match to see comments.</p>
@@ -1511,6 +1519,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
           <button type="submit">Post comment</button>
         </form>
         <div class="community-comments-list"></div>
+        </div>
       </section>
     </section>
   </div>
@@ -5219,6 +5228,17 @@ restoreAccountSession();
       });
     }
   }
+  document.addEventListener("click",event=>{
+    const toggle=event.target.closest(".community-discussion-toggle");
+    if(!toggle)return;
+    const content=toggle.parentElement.querySelector(".community-discussion-content");
+    if(!content)return;
+    content.hidden=!content.hidden;
+    toggle.setAttribute("aria-expanded",String(!content.hidden));
+    toggle.textContent=content.hidden
+      ? (toggle.closest("#football-comments")?"💬  Show match comments":"💬  Show comments")
+      : (toggle.closest("#football-comments")?"💬  Hide match comments":"💬  Hide comments");
+  });
   window.loadCommunityComments = loadCommunityComments;
 })();
 </script>
@@ -5455,7 +5475,7 @@ async function loadCommunityFeed() {
             }));
           }
           commentsLoaded=true;
-          commentsButton.textContent="Comments ("+data.comments.length+")";
+          commentsButton.textContent="💬  "+data.comments.length+" comments";
         } catch(error) {
           commentsLoaded=false;
           commentsStatus.textContent=error.message || "Comments could not be loaded.";
