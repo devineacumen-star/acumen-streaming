@@ -4956,10 +4956,11 @@ restoreAccountSession();
     if (status) status.textContent = "Loading comments…";
     if (list) list.replaceChildren();
 
-    const endpoint = AUTH_API + "/api/community/comments?type=" +
-      encodeURIComponent(type) + "&target_id=" + encodeURIComponent(targetId);
+    const endpoint = new URL("/api/community/comments", AUTH_API);
+    endpoint.searchParams.set("type", type);
+    endpoint.searchParams.set("target_id", targetId);
     try {
-      const response = await fetch(endpoint);
+      const response = await fetch(endpoint.toString(), { cache: "no-store" });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Comments unavailable.");
       const comments = Array.isArray(result.comments) ? result.comments : [];
