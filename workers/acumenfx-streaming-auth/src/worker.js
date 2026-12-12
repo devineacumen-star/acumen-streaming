@@ -864,6 +864,7 @@ async function updateDisplayName(request, env) {
         email,
         display_name,
         profile_picture,
+        bio,
         email_verified,
         created_at,
         updated_at
@@ -895,7 +896,7 @@ async function updateDisplayName(request, env) {
 async function updateBio(request, env) {
   const body = await readBody(request);
   if (!body || typeof body.bio !== "string") return json({ success: false, message: "Enter a short biography." }, 400);
-  const bio = body.bio.normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
+  const bio = body.bio.normalize("NFKC").replace(/[\u0000-\u001F\u007F]/g, "").trim();
   if (bio.length > 300) return json({ success: false, message: "Your biography must be 300 characters or fewer." }, 400);
   const user = await getSessionUser(request, env);
   if (!user) return json({ success: false, message: "Your session is invalid or expired. Please sign in again." }, 401);
