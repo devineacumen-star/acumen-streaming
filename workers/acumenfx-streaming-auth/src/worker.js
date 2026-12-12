@@ -2144,9 +2144,12 @@ async function privateChatMessages(request, env, user, id) {
       const before = Number(new URL(request.url).searchParams.get("before") || 0);
       const result = await env.DB.prepare(`
         SELECT m.id, m.conversation_id, m.sender_user_id, m.body, m.created_at,
+          pm.id AS media_id, pm.content_type AS media_content_type,
+          pm.file_size AS media_file_size, pm.original_name AS media_original_name,
           u.username, COALESCE(u.display_name, u.username) AS sender_name,
           CASE WHEN m.sender_user_id = ? THEN 1 ELSE 0 END AS is_mine
         FROM private_messages m JOIN users u ON u.id = m.sender_user_id
+        LEFT JOIN private_media pm ON pm.message_id = m.id
         WHERE m.conversation_id = ? AND (? = 0 OR m.id < ?)
           AND m.deleted_for_everyone_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
@@ -2160,12 +2163,22 @@ async function privateChatMessages(request, env, user, id) {
   }
   const body = await readBody(request);
   const message = String(body?.body || "").trim();
-  if (!message || message.length > 4000) return json({ success: false, message: "Write a message of up to 4,000 characters." }, 400);
+  const mediaId = String(body?.media_id || "");
+  if (message.length > 4000 || (!message && !mediaId)) return json({ success: false, message: "Write a message or attach a file." }, 400);
+  if (mediaId && !/^[0-9a-f-]{36}$/i.test(mediaId)) return json({ success: false, message: "The attachment is invalid." }, 400);
   if (!(await checkRateLimit(request, env, "private-message:" + user.id, 60))) return json({ success: false, message: "You are sending messages too quickly. Please wait." }, 429);
   try {
+    let media = null;
+    if (mediaId) {
+      media = await env.DB.prepare("SELECT id, content_type, file_size, original_name FROM private_media WHERE id = ? AND conversation_id = ? AND uploader_user_id = ? AND message_id IS NULL LIMIT 1").bind(mediaId, id, user.id).first();
+      if (!media) return json({ success: false, message: "That attachment is unavailable or has already been shared." }, 404);
+    }
     const now = Math.floor(Date.now() / 1000);
-    const inserted = await env.DB.prepare("INSERT INTO private_messages (conversation_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?)").bind(id, user.id, message, now).run();
-    return json({ success: true, message: { id: inserted.meta?.last_row_id || null, conversation_id: id, sender_user_id: user.id, sender_name: user.display_name || user.username, username: user.username, body: message, created_at: now } });
+    const messageBody = message || "Shared an attachment";
+    const inserted = await env.DB.prepare("INSERT INTO private_messages (conversation_id, sender_user_id, body, created_at) VALUES (?, ?, ?, ?)").bind(id, user.id, messageBody, now).run();
+    const messageId = inserted.meta?.last_row_id || null;
+    if (mediaId) await env.DB.prepare("UPDATE private_media SET message_id = ? WHERE id = ? AND conversation_id = ? AND uploader_user_id = ? AND message_id IS NULL").bind(messageId, mediaId, id, user.id).run();
+    return json({ success: true, message: { id: messageId, conversation_id: id, sender_user_id: user.id, sender_name: user.display_name || user.username, username: user.username, body: messageBody, created_at: now, media_id: media?.id || null, media_content_type: media?.content_type || null, media_file_size: media?.file_size || null, media_original_name: media?.original_name || null } });
   } catch {
     return json({ success: false, message: "Your message could not be sent." }, 500);
   }
