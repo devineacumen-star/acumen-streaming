@@ -1041,7 +1041,7 @@ body.player-fullscreen-active {
   <section id="sec-continue" class="section" hidden>
     <div class="sec-head"><div>
       <h2 class="sec-title">Continue Watching</h2>
-      <p class="sec-sub">Recently opened titles on this device</p>
+      <p class="sec-sub">Your recently played titles, saved to your account</p>
     </div><button class="mode-btn" id="clear-history" type="button">Clear</button></div>
     <div id="rail-continue" class="rail"></div>
   </section>
@@ -1145,6 +1145,7 @@ body.player-fullscreen-active {
           <button id="player-embed-su" class="player-choice" type="button" aria-pressed="false">Src2</button>
           <button id="player-super-embed" class="player-choice" type="button" aria-pressed="false">Src3</button>
           <button id="player-fullscreen" class="player-choice" type="button">⛶ Fullscreen</button>
+          <button id="player-download" class="player-choice" type="button">↓ Download</button>
         </div>
         <div id="player"></div>
         <p id="player-note" class="note"></p>
@@ -1872,7 +1873,7 @@ async function getTVSeason(id, seasonNumber) {
 
 /* ---------- Cards and rails ---------- */
 
-function card(item) {
+function card(item, onOpen = null) {
   const type = itemType(item);
   const key = mediaKey(type, item.id);
   const element = document.createElement("article");
@@ -1911,7 +1912,10 @@ function card(item) {
   openButton.className = "overlay";
   openButton.type = "button";
   openButton.setAttribute("aria-label", `View ${itemName(item)} details`);
-  openButton.addEventListener("click", () => openDetail(item.id, type));
+  openButton.addEventListener("click", () => {
+    if (typeof onOpen === "function") onOpen();
+    else openDetail(item.id, type);
+  });
 
   element.append(poster, meta, openButton);
   return element;
@@ -1984,7 +1988,32 @@ function renderContinue() {
   section.hidden = false;
   const rail = $("#rail-continue");
   rail.replaceChildren();
-  historyList.forEach(entry => rail.append(card(entry)));
+  historyList.forEach(entry => {
+    rail.append(card(entry, () => resumeHistoryEntry(entry)));
+  });
+}
+
+async function resumeHistoryEntry(entry) {
+  if (!entry || !entry.id) return;
+  const type = entry.media_type === "tv" ? "tv" : "movie";
+  const playback = entry.playback && typeof entry.playback === "object"
+    ? entry.playback : null;
+
+  await openDetail(entry.id, type);
+
+  if (type === "tv" && playback &&
+      Number.isFinite(Number(playback.season)) &&
+      Number.isFinite(Number(playback.episode))) {
+    await startTVPlayback(
+      entry.id,
+      Number(playback.season),
+      Number(playback.episode),
+      playback.seriesTitle || itemName(entry),
+      playback.episodeTitle || `Episode ${playback.episode}`
+    );
+  } else if (type === "movie") {
+    await startMoviePlayback(entry.id);
+  }
 }
 function renderCategories(items) {
   const categories = categorize(items);
@@ -2258,7 +2287,6 @@ async function openDetail(id, type = "movie") {
       .filter(item => Number(item.id) !== mediaId).slice(0, 18);
     fillRail("#more-rail", recommendations);
 
-    addToHistory(currentDetail);
     if (mediaType === "tv") {
       await renderSeasons(details, version);
     }
@@ -2581,8 +2609,9 @@ async function startMoviePlayback(id, providerKey = activePlayer) {
     openPlayerMessage("This movie player is not configured.");
     return;
   }
+  const title = itemName(currentDetail || {});
   mountPlayer(provider.movieUrl(id, providerKey), provider.name,
-    `${itemName(currentDetail || {})} · Movie`, {type:"movie",id});
+    `${title} · Movie`, {type:"movie",id,title});
 }
 async function startTVPlayback(
   id,
@@ -2602,7 +2631,7 @@ async function startTVPlayback(
   const url = provider.tvUrl(id,season,episode);
   mountPlayer(url, provider.name,
     `${seriesTitle} · S${String(season).padStart(2,"0")} E${String(episode).padStart(2,"0")} · ${episodeTitle}`,
-    {type:"tv",id,season,episode});
+    {type:"tv",id,season,episode,seriesTitle,episodeTitle});
 }
 function openPlayerMessage(message) {
   $("#player-wrap").hidden = false;
@@ -2616,10 +2645,21 @@ function mountPlayer(url, providerName, title, playback) {
   setPlayerButtons();
   currentPlayback = playback;
 
+  const historyItem = currentDetail &&
+    Number(currentDetail.id) === Number(playback.id)
+      ? currentDetail
+      : {
+          id: playback.id,
+          media_type: playback.type,
+          title: playback.seriesTitle || playback.title || title.split(" · ")[0]
+        };
+  addToHistory(historyItem, playback);
+
   $("#player-wrap").hidden = false;
   $("#close-player").hidden = false;
   $("#player-title").textContent = `${providerName}: ${title}`;
-  $("#player-note").textContent = "";
+  $("#player-note").textContent =
+    "This is an external embedded stream. Download is available only when a provider supplies a direct, authorized video file.";
 
   const frame = document.createElement("iframe");
   frame.src = url;
@@ -2638,8 +2678,12 @@ async function replayCurrent(providerKey) {
   activePlayer = providerKey;
   const p = currentPlayback;
   if (p.type === "tv") {
-    await startTVPlayback(p.id,p.season,p.episode,
-      itemName(currentDetail || {}),`Episode ${p.episode}`,providerKey);
+    await startTVPlayback(
+      p.id, p.season, p.episode,
+      p.seriesTitle || itemName(currentDetail || {}),
+      p.episodeTitle || `Episode ${p.episode}`,
+      providerKey
+    );
   } else {
     await startMoviePlayback(p.id,providerKey);
   }
@@ -2648,6 +2692,45 @@ $("#player-vidsrc").addEventListener("click", () => replayCurrent("vidsrc"));
 $("#player-embed-su").addEventListener("click", () => replayCurrent("embedSu"));
 $("#player-super-embed").addEventListener("click", () => replayCurrent("superEmbed"));
 $("#close-player").addEventListener("click", stopPlayer);
+
+$("#player-download").addEventListener("click", async () => {
+  const video = $("#player video");
+  const source = video?.currentSrc || video?.src || "";
+
+  if (!video || !source) {
+    $("#player-note").textContent =
+      "Download is unavailable for this embedded stream. This provider does not expose a direct video file.";
+    return;
+  }
+
+  let objectUrl = "";
+  try {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error("The video file could not be fetched.");
+    const blob = await response.blob();
+    if (!blob.type.startsWith("video/")) {
+      throw new Error("This source is not a downloadable video file.");
+    }
+
+    objectUrl = URL.createObjectURL(blob);
+    const extension = blob.type.includes("webm") ? "webm" :
+      blob.type.includes("mp4") ? "mp4" : "video";
+    const filename = (itemName(currentDetail || {}) || "acumenfx-video")
+      .replace(/[^a-z0-9-_]+/gi, "-").replace(/^-|-$/g, "") || "acumenfx-video";
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${filename}.${extension}`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    $("#player-note").textContent = "Your download has started.";
+  } catch (error) {
+    $("#player-note").textContent =
+      "This video source does not permit direct downloading from AcumenFx.";
+  } finally {
+    if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
+  }
+});
 
 $("#player-fullscreen").addEventListener("click", async () => {
   const wrap = $("#player-wrap");
@@ -2712,20 +2795,22 @@ function updateDetailSave(id,type) {
   button.textContent = exists ? "★ Added to My List" : "♡ Add to My List";
   button.className = exists ? "btn btn-accent saved" : "btn btn-ghost";
 }
-function addToHistory(item) {
-  if (!localStorage.getItem("acumenfx_session")) return;
+function addToHistory(item, playback = null) {
+  if (!localStorage.getItem("acumenfx_session") || !item?.id) return;
 
   const entry = {
     ...item,
     media_type: itemType(item),
-    id:Number(item.id),
-    title:itemName(item),
-    poster_path:item.poster_path || item.poster,
-    vote_average:item.vote_average || 0
+    id: Number(item.id),
+    title: itemName(item),
+    poster_path: item.poster_path || item.poster,
+    vote_average: item.vote_average || 0,
+    playback: playback ? { ...playback } : item.playback || null,
+    last_watched_at: Date.now()
   };
-  const key = mediaKey(entry.media_type,entry.id);
-  historyList = [entry,...historyList.filter(x =>
-    mediaKey(itemType(x),x.id) !== key)].slice(0,30);
+  const key = mediaKey(entry.media_type, entry.id);
+  historyList = [entry, ...historyList.filter(x =>
+    mediaKey(itemType(x), x.id) !== key)].slice(0, 30);
   persistHistory();
   renderContinue();
 }
@@ -3943,6 +4028,7 @@ document.getElementById("logout-button")?.addEventListener("click", async () => 
   const token = localStorage.getItem("acumenfx_session");
 
   try {
+    await librarySaveQueue.catch(() => {});
     if (token) {
       await accountRequest("/api/logout", {}, token);
     }
