@@ -2286,7 +2286,7 @@ async function uploadPrivateChatMedia(request, env, user, conversationId) {
   const id = crypto.randomUUID();
   const objectKey = "private-chat/" + conversationId + "/" + id + "." + rule.ext;
   const now = Math.floor(Date.now() / 1000);
-  const suppliedName = String(file.name || "attachment").replace(/[\\/\\x00-\\x1f\\x7f]/g, "_").slice(0, 120) || "attachment";
+  const suppliedName = String(file.name || "attachment").replace(/[\/\\\x00-\x1f\x7f]/g, "_").slice(0, 120) || "attachment";
 
   try {
     await env.MEDIA.put(objectKey, bytes, {
@@ -2338,7 +2338,7 @@ async function readPrivateChatMedia(request, env, user, mediaId) {
     const object = await env.MEDIA.get(media.object_key);
     if (!object) return json({ success: false, message: "Media not found." }, 404);
 
-    const safeName = String(media.original_name || "attachment").replace(/["\\\\\r\n]/g, "_");
+    const safeName = String(media.original_name || "attachment").replace(/["\\\r\n]/g, "_");
     const inline = media.content_type.startsWith("image/") || media.content_type.startsWith("video/");
     const headers = new Headers(corsHeaders());
     headers.set("Content-Type", media.content_type);
@@ -2491,13 +2491,13 @@ export default {
       if (auth.response) return auth.response;
       return privateJoinGroup(request, env, auth.user);
     }
-    const privateMediaUploadMatch = path.match(/^\\/api\\/private\\/chats\\/(\\d+)\\/media$/);
+    const privateMediaUploadMatch = path.match(/^\/api\/private\/chats\/(\d+)\/media$/);
     if (privateMediaUploadMatch && request.method === "POST") {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
       return uploadPrivateChatMedia(request, env, auth.user, Number(privateMediaUploadMatch[1]));
     }
-    const privateMediaReadMatch = path.match(/^\\/api\\/private\\/media\\/([0-9a-f-]{36})$/i);
+    const privateMediaReadMatch = path.match(/^\/api\/private\/media\/([0-9a-f-]{36})$/i);
     if (privateMediaReadMatch && request.method === "GET") {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
