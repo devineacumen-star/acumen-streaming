@@ -1755,10 +1755,11 @@ async function canViewCommunityPost(env, postId, viewerId) {
     FROM community_posts p
     WHERE p.id = ? AND p.status = 'visible'
       AND (
-        p.audience = 'public'
+        COALESCE(p.audience_v2, p.audience) = 'public'
         OR p.user_id = ?
+        OR (? <> '' AND COALESCE(p.audience_v2, p.audience) = 'verified')
         OR (
-          ? <> '' AND p.audience = 'friends'
+          ? <> '' AND COALESCE(p.audience_v2, p.audience) = 'friends'
           AND EXISTS (
             SELECT 1 FROM friendships f
             WHERE f.user_low_id = CASE WHEN p.user_id < ? THEN p.user_id ELSE ? END
@@ -1766,7 +1767,7 @@ async function canViewCommunityPost(env, postId, viewerId) {
           )
         )
         OR (
-          ? <> '' AND p.audience = 'friends_of_friends'
+          ? <> '' AND COALESCE(p.audience_v2, p.audience) = 'friends_of_friends'
           AND EXISTS (
             SELECT 1
             FROM friendships author_link
@@ -1778,12 +1779,12 @@ async function canViewCommunityPost(env, postId, viewerId) {
           )
         )
         OR (
-          ? <> '' AND p.audience = 'custom'
+          ? <> '' AND COALESCE(p.audience_v2, p.audience) = 'custom'
           AND EXISTS (SELECT 1 FROM community_post_audience_members a WHERE a.post_id = p.id AND a.user_id = ?)
         )
       )
     LIMIT 1
-  `).bind(postId, viewer, viewer, pId(viewer), pId(viewer), pId(viewer), pId(viewer),
+  `).bind(postId, viewer, viewer, viewer, pId(viewer), pId(viewer), pId(viewer), pId(viewer),
     viewer, viewer, viewer, viewer, viewer).first();
   return Boolean(row);
 }
@@ -1828,13 +1829,14 @@ async function communityPosts(request, env, url) {
         LEFT JOIN users u ON u.id = p.user_id
         LEFT JOIN community_media cm ON cm.id = p.media_id
         WHERE p.status = 'visible' AND (
-          p.audience = 'public' OR p.user_id = ?
-          OR (? <> '' AND p.audience = 'friends' AND EXISTS (
+          COALESCE(p.audience_v2, p.audience) = 'public' OR p.user_id = ?
+          OR (? <> '' AND COALESCE(p.audience_v2, p.audience) = 'verified')
+          OR (? <> '' AND COALESCE(p.audience_v2, p.audience) = 'friends' AND EXISTS (
             SELECT 1 FROM friendships f
             WHERE f.user_low_id = CASE WHEN p.user_id < ? THEN p.user_id ELSE ? END
               AND f.user_high_id = CASE WHEN p.user_id < ? THEN ? ELSE p.user_id END
           ))
-          OR (? <> '' AND p.audience = 'friends_of_friends' AND EXISTS (
+          OR (? <> '' AND COALESCE(p.audience_v2, p.audience) = 'friends_of_friends' AND EXISTS (
             SELECT 1 FROM friendships a
             JOIN friendships v ON
               (v.user_low_id = a.user_low_id OR v.user_high_id = a.user_low_id OR
@@ -1842,12 +1844,12 @@ async function communityPosts(request, env, url) {
             WHERE (a.user_low_id = p.user_id OR a.user_high_id = p.user_id)
               AND (v.user_low_id = ? OR v.user_high_id = ?)
           ))
-          OR (? <> '' AND p.audience = 'custom' AND EXISTS (
+          OR (? <> '' AND COALESCE(p.audience_v2, p.audience) = 'custom' AND EXISTS (
             SELECT 1 FROM community_post_audience_members x WHERE x.post_id = p.id AND x.user_id = ?
           ))
         )
         ORDER BY p.id DESC LIMIT 50
-      `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer,
+      `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer, viewer,
         viewer, viewer, viewer, viewer).all();
       return json({ success: true, posts: (result.results || []).map(post => ({ ...post, is_mine: Boolean(user && post.user_id === user.id) })) });
     } catch (error) {
@@ -1919,8 +1921,8 @@ async function communityPosts(request, env, url) {
   if (!user) return json({ success: false, message: "Sign in with a verified account to publish a post." }, 401);
   const message = String(body?.body || "").trim();
   const mediaId = String(body?.media_id || "").trim() || null;
-  const audience = String(body?.audience || "public");
-  const allowedAudiences = ["public", "friends", "friends_of_friends", "custom"];
+  const audience = String(body?.audience || "verified");
+  const allowedAudiences = ["public", "verified", "friends", "friends_of_friends", "custom", "private"];
   if ((!message && !mediaId) || message.length > 2000) return json({ success: false, message: "Write a post of up to 2,000 characters or attach a photo/video." }, 400);
   if (!allowedAudiences.includes(audience)) return json({ success: false, message: "Choose a valid post audience." }, 400);
   if (mediaId) {
@@ -1947,9 +1949,11 @@ async function communityPosts(request, env, url) {
     const now = Math.floor(Date.now() / 1000);
     const authorName = String(user.display_name || user.username).slice(0, 40);
     const created = await env.DB.prepare(`
-      INSERT INTO community_posts (user_id, author_name, author_username, body, audience, status, created_at, updated_at, media_id)
-      VALUES (?, ?, ?, ?, ?, 'visible', ?, ?, ?)
-    `).bind(user.id, authorName, user.username, message || "Shared a photo or video", audience, now, now, mediaId).run();
+      INSERT INTO community_posts (user_id, author_name, author_username, body, audience, audience_v2, status, created_at, updated_at, media_id)
+      VALUES (?, ?, ?, ?, ?, ?, 'visible', ?, ?, ?)
+    `).bind(user.id, authorName, user.username, message || "Shared a photo or video",
+      ["public", "friends", "friends_of_friends", "custom"].includes(audience) ? audience : "public",
+      audience, now, now, mediaId).run();
     const newPostId = created.meta?.last_row_id;
     if (!newPostId) throw new Error("post_id_missing");
     if (recipientIds.length) {
