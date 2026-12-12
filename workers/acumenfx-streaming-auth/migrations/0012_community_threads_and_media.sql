@@ -1,10 +1,10 @@
-ALTER TABLE community_comments ADD COLUMN parent_id INTEGER REFERENCES community_comments(id) ON DELETE CASCADE;
+ALTER TABLE community_comments ADD COLUMN parent_id INTEGER REFERENCES community_comments(id) ON DELETE SET NULL;
 ALTER TABLE community_comments ADD COLUMN edited_at INTEGER;
 ALTER TABLE community_comments ADD COLUMN media_id TEXT;
 
 ALTER TABLE community_posts ADD COLUMN media_id TEXT;
 
-ALTER TABLE community_post_comments ADD COLUMN parent_comment_id INTEGER REFERENCES community_post_comments(id) ON DELETE CASCADE;
+ALTER TABLE community_post_comments ADD COLUMN parent_comment_id INTEGER REFERENCES community_post_comments(id) ON DELETE SET NULL;
 ALTER TABLE community_post_comments ADD COLUMN edited_at INTEGER;
 ALTER TABLE community_post_comments ADD COLUMN media_id TEXT;
 
