@@ -1429,11 +1429,11 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 
 
 <section id="private-messages-page" hidden><div class="private-wrap messenger-wrap">
-<header class="messenger-topbar"><div><h1>Messages</h1><p>Private conversations for verified members</p></div><button id="private-new-message" class="btn btn-primary" type="button">＋ New message</button></header>
+<header class="messenger-topbar"><div><h1>Messages</h1><p>Private conversations for verified members</p></div><button id="private-new-message" class="btn btn-primary" type="button">＋ Find members</button></header>
 <p class="private-persistence-note messenger-note">Your conversations are saved to your account. Only members of a conversation can access its messages.</p>
 <div id="private-signin-notice" class="private-panel" hidden><p>Sign in with your verified account to use private messages and groups.</p><button class="btn btn-primary" type="button" data-nav="signin">Sign In</button></div>
 <div id="private-workspace" class="messenger-workspace" hidden>
-<section id="private-compose-panel" class="private-panel messenger-compose" hidden><div class="messenger-panel-heading"><h2>Start a conversation</h2><button id="private-compose-close" class="btn btn-ghost" type="button">Close</button></div>
+<section id="private-compose-panel" class="private-panel messenger-compose"><div class="messenger-panel-heading"><h2>Find members or create a group</h2></div>
 <label class="private-help" for="private-member-search">Find a verified member</label><input id="private-member-search" type="search" maxlength="40" placeholder="Search by name or username"><div id="private-member-results" class="private-member-results"></div><p id="private-search-status" class="private-status"></p>
 <div class="messenger-group-create"><h3>Create a private group</h3><form id="private-group-form"><input name="group_name" maxlength="60" placeholder="Group name" required><input name="usernames" maxlength="500" placeholder="Member usernames, separated by commas" required><p class="private-help">Add 1 to 20 other verified members. Your account is added automatically.</p><button class="btn btn-ghost" type="submit">Create private group</button></form><p id="private-group-status" class="private-status"></p></div></section>
 <section id="private-chat-list-panel" class="private-panel messenger-list-panel"><div class="messenger-panel-heading"><h2>Your chats</h2><button id="private-refresh" class="btn btn-ghost" type="button">Refresh</button></div><div id="private-chat-list" class="private-chat-list"></div><p id="private-list-status" class="private-status"></p></section>
@@ -2611,6 +2611,7 @@ async function openDetail(id, type = "movie") {
   if (!Number.isFinite(mediaId) || mediaId <= 0) return;
 
   const version = ++requestVersion;
+  const backButton=document.getElementById("site-back-button");if(backButton)backButton.hidden=false;
   stopPlayer();
   currentDetail = null;
   currentType = mediaType;
@@ -3263,6 +3264,8 @@ function goHome() {
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function activateNav(name) {
+  const backButton=document.getElementById("site-back-button");
+  if(backButton) backButton.hidden=(name==="home");
   document.querySelectorAll(".bottom button").forEach(button => {
     button.removeAttribute("aria-current");
   });
@@ -3590,6 +3593,7 @@ document.getElementById("site-back-button")?.addEventListener("click",()=>{
 /* ---------- Startup ---------- */
 
 updateCounts();
+const initialBackButton=document.getElementById("site-back-button");if(initialBackButton)initialBackButton.hidden=true;
 setBrowseMode("all");
 loadCatalog(false);
 
@@ -5668,7 +5672,7 @@ function privateNode(tag,cls,value){const n=document.createElement(tag);if(cls)n
 function privateStatus(id,value){const n=document.getElementById(id);if(n)n.textContent=value||"";}
 async function openPrivateMessages(){
  const main=document.querySelector("main"),page=document.getElementById("private-messages-page");if(!main||!page)return;
- stopPlayer();closeFootballPlayer();Array.from(main.children).forEach(s=>s.hidden=s!==page);page.hidden=false;document.getElementById("private-active-chat").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;document.getElementById("private-compose-panel").hidden=true;activateNav("messages");
+ stopPlayer();closeFootballPlayer();Array.from(main.children).forEach(s=>s.hidden=s!==page);page.hidden=false;document.getElementById("private-active-chat").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;document.getElementById("private-compose-panel").hidden=false;activateNav("messages");
  const signed=Boolean(privateToken());document.getElementById("private-new-message").hidden=!signed;document.getElementById("private-signin-notice").hidden=signed;document.getElementById("private-workspace").hidden=!signed;if(!signed)return;
  await loadPrivateChats();
  const invite=new URLSearchParams(location.search).get("groupInvite");
@@ -5716,7 +5720,7 @@ document.getElementById("private-message-form")?.addEventListener("submit",async
  try{let mediaId=null;if(file){privateStatus("private-message-status","Uploading your attachment…");const formData=new FormData();formData.append("file",file);const response=await fetch(AUTH_API+"/api/private/chats/"+privateActiveConversation+"/media",{method:"POST",headers:{Authorization:"Bearer "+privateToken()},body:formData});const uploaded=await response.json();if(!response.ok||!uploaded.success)throw new Error(uploaded.message||"The attachment could not be uploaded.");mediaId=uploaded.media.id;}privateStatus("private-message-status","Sending…");await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",{body,media_id:mediaId},privateToken());f.reset();privateStatus("private-attachment-name","Images up to 10 MB · Videos up to 30 MB · PDF up to 10 MB · Text up to 2 MB");await loadPrivateMessages();await loadPrivateChats();}catch(err){privateStatus("private-message-status",err.message);}finally{b.disabled=false;}
 });
 
-document.getElementById("private-new-message")?.addEventListener("click",()=>{document.getElementById("private-compose-panel").hidden=false;document.getElementById("private-chat-list-panel").hidden=true;document.getElementById("private-active-chat").hidden=true;document.getElementById("private-member-search").focus();});
+document.getElementById("private-new-message")?.addEventListener("click",()=>{document.getElementById("private-compose-panel").hidden=false;document.getElementById("private-member-search").focus();document.getElementById("private-compose-panel").scrollIntoView({behavior:"smooth",block:"start"});});
 document.getElementById("private-compose-close")?.addEventListener("click",()=>{document.getElementById("private-compose-panel").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;});
 document.getElementById("private-chat-back")?.addEventListener("click",()=>{document.getElementById("private-active-chat").hidden=true;document.getElementById("private-chat-list-panel").hidden=false;});
 document.getElementById("private-refresh")?.addEventListener("click",loadPrivateChats);
