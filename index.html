@@ -5716,6 +5716,10 @@ document.getElementById("profile-bio-form")?.addEventListener("submit",async eve
   finally{button.disabled=false;}
 });
 
+document.getElementById("community-post-audience")?.addEventListener("change",event=>{
+  const field=document.getElementById("community-post-audience-members");
+  if(field)field.hidden=event.currentTarget.value!=="custom";
+});
 document.getElementById("community-post-form")?.addEventListener("submit",async event=>{
   event.preventDefault();
   const form=event.currentTarget,button=form.querySelector('[type="submit"]');
