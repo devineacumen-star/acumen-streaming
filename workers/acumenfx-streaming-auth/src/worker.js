@@ -1776,13 +1776,13 @@ async function communityPosts(request, env, url) {
       if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
       try {
         const result = await env.DB.prepare(`
-          SELECT c.id, c.post_id, c.author_name, c.body, c.created_at, u.username, u.profile_picture
+          SELECT c.id, c.post_id, c.parent_comment_id, c.author_name, c.body, c.created_at, c.edited_at, c.user_id, u.username, u.profile_picture
           FROM community_post_comments c
           LEFT JOIN users u ON u.id = c.user_id
           WHERE c.post_id = ? AND c.status = 'visible'
           ORDER BY c.id ASC LIMIT 100
         `).bind(postId).all();
-        return json({ success: true, comments: result.results || [] });
+        return json({ success: true, comments: (result.results || []).map(c => ({ ...c, is_mine: Boolean(user && c.user_id === user.id) })) });
       } catch {
         return json({ success: false, message: "Comments could not be loaded." }, 500);
       }
@@ -1828,20 +1828,43 @@ async function communityPosts(request, env, url) {
   const body = await readBody(request);
   const postId = Number(body?.post_id || 0);
   if (postId) {
-    const message = String(body?.body || "").trim();
+    const action = String(body?.action || "create");
+    const now = Math.floor(Date.now() / 1000);
     if (!Number.isSafeInteger(postId) || postId < 1) return json({ success: false, message: "Invalid post." }, 400);
-    if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
     if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
+    if (action === "edit" || action === "delete") {
+      if (!user) return json({ success: false, message: "Sign in to manage your comment." }, 401);
+      const id = Number(body?.comment_id);
+      const existing = await env.DB.prepare("SELECT id, user_id, created_at FROM community_post_comments WHERE id = ? AND post_id = ? AND status = 'visible'").bind(id, postId).first();
+      if (!existing || existing.user_id !== user.id) return json({ success: false, message: "You can only manage your own comment." }, 403);
+      if (now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited or deleted during the first 50 seconds." }, 403);
+      if (action === "delete") {
+        await env.DB.prepare("UPDATE community_post_comments SET status = 'hidden', body = 'This comment was deleted.' WHERE id = ?").bind(id).run();
+        return json({ success: true, message: "Comment deleted." });
+      }
+      const edited = String(body?.body || "").trim();
+      if (!edited || edited.length > 1000) return json({ success: false, message: "Write up to 1,000 characters." }, 400);
+      await env.DB.prepare("UPDATE community_post_comments SET body = ?, edited_at = ? WHERE id = ?").bind(edited, now, id).run();
+      return json({ success: true, message: "Comment updated." });
+    }
+    const message = String(body?.body || "").trim();
+    const parentId = body?.parent_comment_id ? Number(body.parent_comment_id) : null;
+    if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+    if (parentId !== null) {
+      if (!Number.isSafeInteger(parentId) || parentId < 1) return json({ success: false, message: "Invalid reply target." }, 400);
+      const parent = await env.DB.prepare("SELECT id FROM community_post_comments WHERE id = ? AND post_id = ? AND status = 'visible'").bind(parentId, postId).first();
+      if (!parent) return json({ success: false, message: "That comment is no longer available." }, 404);
+    }
     try {
       if (!await checkRateLimit(request, env, "community-post-comment", 10)) return json({ success: false, message: "Too many comments. Please wait and try again." }, 429);
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       const ipHash = await sha256(ip);
       const authorName = user ? String(user.display_name || user.username).slice(0, 40) : String(body?.guest_name || "Guest").trim().slice(0, 24) || "Guest";
       await env.DB.prepare(`
-        INSERT INTO community_post_comments (post_id, user_id, author_name, body, ip_hash, status, created_at)
-        VALUES (?, ?, ?, ?, ?, 'visible', ?)
-      `).bind(postId, user?.id || null, authorName, message, ipHash, Math.floor(Date.now() / 1000)).run();
-      return json({ success: true, message: "Your comment has been posted." });
+        INSERT INTO community_post_comments (post_id, parent_comment_id, user_id, author_name, body, ip_hash, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'visible', ?)
+      `).bind(postId, parentId, user?.id || null, authorName, message, ipHash, now).run();
+      return json({ success: true, message: parentId ? "Your reply has been posted." : "Your comment has been posted." });
     } catch {
       return json({ success: false, message: "Your comment could not be posted." }, 500);
     }
