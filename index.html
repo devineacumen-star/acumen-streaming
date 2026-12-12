@@ -365,6 +365,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 
 
+
+/* Advertise With Us */
+#advertise-page { padding-top:28px; padding-bottom:120px; }
+.advertise-hero { padding:24px 18px; border:1px solid var(--line2); border-radius:14px; background:linear-gradient(145deg,#17221c,#0d1210); }
+.advertise-title { margin:8px 0 10px; font-family:Georgia,serif; font-size:clamp(30px,7vw,44px); }
+.advertise-intro { max-width:620px; color:#c7d2ca; font-size:13px; line-height:1.7; margin:0 0 18px; }
+.advertise-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.advertise-card,.advertise-contact { padding:18px; border:1px solid var(--line2); border-radius:12px; background:var(--card); }
+.advertise-card h2,.advertise-contact h2 { margin:0 0 8px; font-size:15px; }
+.advertise-card p,.advertise-contact p { color:var(--muted); font-size:12px; line-height:1.7; }
+.advertise-email a { color:var(--accent); overflow-wrap:anywhere; }
+.advertise-note { color:var(--muted); font-size:10px; line-height:1.6; margin-top:14px; }
+@media(max-width:650px){ .advertise-grid { grid-template-columns:1fr; } }
+
 /* ---------- Football fixtures layout ---------- */
 #football-page .section:first-child { margin-top: 22px; }
 #football-page h1 { margin-bottom: 6px; }
@@ -1603,6 +1617,39 @@ body.player-fullscreen-active {
   </div>
 </section>
 
+
+<section id="advertise-page" class="wrap" hidden>
+  <div class="advertise-hero">
+    <p class="kicker">PARTNER WITH ACUMENFX</p>
+    <h1 class="advertise-title">Advertise With Us</h1>
+    <p class="advertise-intro">Put your brand in front of an audience interested in entertainment, movies, series and football.</p>
+    <a class="btn btn-accent" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Advertising%20Enquiry">Enquire About Advertising</a>
+  </div>
+
+  <div class="advertise-grid">
+    <article class="advertise-card">
+      <h2>Brand Advertising</h2>
+      <p>Ask about suitable promotional placements for your business and campaigns.</p>
+    </article>
+    <article class="advertise-card">
+      <h2>Football Sponsorship</h2>
+      <p>Explore sponsorship opportunities around original football previews, updates and analysis.</p>
+    </article>
+    <article class="advertise-card">
+      <h2>Affiliate Partnerships</h2>
+      <p>Discuss featuring relevant products and services through clearly identified affiliate links.</p>
+    </article>
+  </div>
+
+  <div class="advertise-contact">
+    <h2>Let's discuss a partnership</h2>
+    <p>Tell us about your brand, product or campaign. We'll discuss suitable opportunities and requirements.</p>
+    <p class="advertise-email"><strong>Email:</strong> <a href="mailto:Devineacumen@gmail.com">Devineacumen@gmail.com</a></p>
+    <a class="btn btn-primary" href="mailto:Devineacumen@gmail.com?subject=AcumenFx%20Partnership%20Enquiry&body=Hello%20AcumenFx%2C%0A%0AI%27m%20interested%20in%20discussing%20a%20partnership.%0A%0ABusiness%20name%3A%0AWebsite%3A%0APartnership%20type%3A%0ACampaign%20details%3A%0A%0AThank%20you.">Contact AcumenFx</a>
+  </div>
+  <p class="advertise-note">All advertising and partnership proposals are subject to review, applicable laws and the rights and terms governing any third-party content or services.</p>
+</section>
+
 </main>
 
 <nav class="bottom" aria-label="Main navigation">
@@ -1615,6 +1662,7 @@ body.player-fullscreen-active {
   <button data-nav="profile" type="button">♙<span>My Profile</span></button>
   <button data-nav="signin" type="button">♙<span>Sign In</span></button>
   <button data-nav="signup" type="button">＋<span>Create Account</span></button>
+  <button data-nav="advertise" type="button">◇<span>Advertise</span></button>
 </nav>
 
 <script>
@@ -2944,6 +2992,9 @@ document.addEventListener("click", event => {
         setBrowseMode("tv"); goHome(false); loadCatalog(false); break;
       case "mylist":
         showMyList(); break;
+      case "advertise":
+        openAdvertisePage();
+        break;
       case "football":
         openFootballPage();
         break;
@@ -3223,6 +3274,20 @@ function openAccountPage(page) {
     page === "signup" ? "signup" : "signin");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+
+function openAdvertisePage() {
+  const main = document.querySelector("main");
+  const page = document.getElementById("advertise-page");
+  if (!main || !page) return;
+  stopPlayer();
+  Array.from(main.children).forEach(section => {
+    section.hidden = section !== page;
+  });
+  page.hidden = false;
+  activateNav("advertise");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
 let footballInitialized = false;
 const FOOTBALL_API_SOURCES = {
   esportex: "https://api.esportex.site/api/streams",
