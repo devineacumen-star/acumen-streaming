@@ -1970,36 +1970,59 @@ async function communityPosts(request, env, url) {
 
 async function communityMemberProfile(request, env, url, user) {
   const username = String(url.searchParams.get("username") || "").trim().replace(/^@/, "");
-  if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid member username." }, 400);
+  if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) return json({ success: false, message: "Enter a valid member username." }, 400);
   try {
-    const member = await env.DB.prepare(`
-      SELECT id, username, display_name, profile_picture, bio, created_at
-      FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1
-    `).bind(username).first();
+    const member = await env.DB.prepare("SELECT id, username, display_name, profile_picture, bio, nationality, gender, date_of_birth, residence, languages, interests, occupation, profile_visibility FROM users WHERE lower(username) = lower(?) AND email_verified = 1 LIMIT 1").bind(username).first();
     if (!member) return json({ success: false, message: "Verified member not found." }, 404);
-    let friendship = "none";
+    const viewerId = user?.id || "";
+    let friendship = member.id === viewerId ? "self" : "none";
     let requestId = null;
-    if (member.id === user.id) friendship = "self";
-    else {
-      const pair = [String(user.id), String(member.id)].sort();
+    if (viewerId && member.id !== viewerId) {
+      const pair = [String(viewerId), String(member.id)].sort();
       const accepted = await env.DB.prepare("SELECT 1 AS ok FROM friendships WHERE user_low_id = ? AND user_high_id = ?").bind(pair[0], pair[1]).first();
       if (accepted) friendship = "friends";
       else {
-        const pending = await env.DB.prepare("SELECT id, requester_id FROM friend_requests WHERE status = 'pending' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)) LIMIT 1").bind(user.id, member.id, member.id, user.id).first();
-        if (pending) { friendship = pending.requester_id === user.id ? "outgoing" : "incoming"; requestId = pending.id; }
+        const pending = await env.DB.prepare("SELECT id, requester_id FROM friend_requests WHERE status = 'pending' AND ((requester_id = ? AND addressee_id = ?) OR (requester_id = ? AND addressee_id = ?)) LIMIT 1").bind(viewerId, member.id, member.id, viewerId).first();
+        if (pending) { friendship = pending.requester_id === viewerId ? "outgoing" : "incoming"; requestId = pending.id; }
       }
     }
-    return json({ success: true, member: {
-      username: member.username, display_name: member.display_name || member.username,
-      profile_picture: member.profile_picture || null, bio: member.bio || "",
-      created_at: member.created_at, friendship, request_id: requestId
-    }});
+    let rules = {};
+    try { rules = JSON.parse(member.profile_visibility || "{}"); } catch {}
+    const data = {
+      display_name: member.display_name || member.username,
+      profile_picture: member.profile_picture || null,
+      bio: member.bio || "",
+      nationality: member.nationality || "",
+      gender: member.gender || "",
+      age: member.date_of_birth ? Math.max(0, Math.floor((Date.now() - Date.parse(member.date_of_birth + "T00:00:00Z")) / 31557600000)) : "",
+      residence: member.residence || "",
+      languages: member.languages || "",
+      interests: member.interests || "",
+      occupation: member.occupation || ""
+    };
+    const visible = {};
+    for (const [field, value] of Object.entries(data)) {
+      const rule = rules[field] || (["display_name", "profile_picture", "bio"].includes(field) ? "verified" : "private");
+      let allowed = member.id === viewerId || rule === "everyone" || (rule === "verified" && Boolean(viewerId));
+      if (rule === "friends") allowed = friendship === "friends";
+      if (rule === "friends_of_friends" && viewerId) {
+        const shared = await env.DB.prepare("SELECT 1 AS ok FROM friendships a JOIN friendships b ON (b.user_low_id = a.user_low_id OR b.user_high_id = a.user_low_id OR b.user_low_id = a.user_high_id OR b.user_high_id = a.user_high_id) WHERE (a.user_low_id = ? OR a.user_high_id = ?) AND (b.user_low_id = ? OR b.user_high_id = ?) LIMIT 1").bind(member.id, member.id, viewerId, viewerId).first();
+        allowed = Boolean(shared);
+      }
+      if (rule === "custom" && viewerId) {
+        const chosen = await env.DB.prepare("SELECT 1 AS ok FROM profile_visibility_members WHERE owner_user_id = ? AND field_name = ? AND viewer_user_id = ?").bind(member.id, field, viewerId).first();
+        allowed = Boolean(chosen);
+      }
+      if (rule === "private") allowed = member.id === viewerId;
+      if (allowed) visible[field] = value;
+    }
+    if (!Object.prototype.hasOwnProperty.call(visible, "display_name")) visible.display_name = member.username;
+    return json({ success: true, member: { username: member.username, ...visible, friendship, request_id: requestId } });
   } catch (error) {
     console.error("community member profile failed", String(error));
     return json({ success: false, message: "The member profile could not be loaded." }, 500);
   }
 }
-
 async function communityFriends(request, env, user) {
   if (request.method === "GET") {
     try {
@@ -2565,9 +2588,13 @@ export default {
     }
 
     if (path === "/api/community/members" && request.method === "GET") {
-      const auth = await requirePrivateMember(request, env);
-      if (auth.response) return auth.response;
-      return communityMemberProfile(request, env, url, auth.user);
+      const token = request.headers.get("Authorization");
+      let viewer = null;
+      if (token) {
+        viewer = await getSessionUser(request, env);
+        if (!viewer) return json({ success: false, message: "Please sign in again." }, 401);
+      }
+      return communityMemberProfile(request, env, url, viewer);
     }
 
     if (path === "/api/community/friends" && ["GET", "POST"].includes(request.method)) {
