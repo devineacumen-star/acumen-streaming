@@ -1623,6 +1623,104 @@ async function resetPassword(request, env) {
   }
 }
 
+
+async function communityComments(request, env, url) {
+  const type = String(url.searchParams.get("type") || "");
+  const targetId = String(url.searchParams.get("target_id") || "").trim();
+  if (!["movie", "tv", "football"].includes(type) ||
+      !targetId || targetId.length > 160) {
+    return json({ success: false, message: "Invalid discussion." }, 400);
+  }
+
+  if (request.method === "GET") {
+    try {
+      const result = await env.DB.prepare(`
+        SELECT id, author_name, body, created_at
+        FROM community_comments
+        WHERE content_type = ? AND target_id = ? AND status = 'visible'
+        ORDER BY id DESC
+        LIMIT 50
+      `).bind(type, targetId).all();
+      return json({ success: true, comments: (result.results || []).reverse() });
+    } catch {
+      return json({ success: false, message: "Comments could not be loaded." }, 500);
+    }
+  }
+
+  const body = await readBody(request);
+  const message = String(body?.body || "").trim();
+  const title = String(body?.target_title || "").trim().slice(0, 160);
+  if (!message || message.length > 1000) {
+    return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "community-comment", 8)) {
+      return json({ success: false, message: "Too many comments. Please wait a little and try again." }, 429);
+    }
+
+    const tokenHeader = request.headers.get("Authorization");
+    let user = null;
+    if (tokenHeader) {
+      user = await getSessionUser(request, env);
+      if (!user) {
+        return json({ success: false, message: "Please sign in again to comment." }, 401);
+      }
+    }
+
+    let authorName;
+    if (user) {
+      authorName = String(user.display_name || user.username || "Member").trim().slice(0, 40);
+    } else {
+      authorName = String(body?.guest_name || "Guest").trim().replace(/[<>]/g, "").slice(0, 24) || "Guest";
+    }
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const ipHash = await sha256(ip);
+    const now = Math.floor(Date.now() / 1000);
+    await env.DB.prepare(`
+      INSERT INTO community_comments
+        (content_type, target_id, target_title, author_name, user_id, body, ip_hash, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'visible', ?)
+    `).bind(type, targetId, title, authorName, user?.id || null, message, ipHash, now).run();
+
+    return json({ success: true, message: "Your comment has been posted." });
+  } catch {
+    return json({ success: false, message: "Your comment could not be posted. Please try again." }, 500);
+  }
+}
+
+async function reportCommunityComment(request, env) {
+  const body = await readBody(request);
+  const commentId = Number(body?.comment_id);
+  const reason = String(body?.reason || "Other").trim().slice(0, 80);
+  if (!Number.isSafeInteger(commentId) || commentId < 1) {
+    return json({ success: false, message: "Invalid comment." }, 400);
+  }
+
+  try {
+    if (!await checkRateLimit(request, env, "community-report", 5)) {
+      return json({ success: false, message: "Too many reports. Please try again later." }, 429);
+    }
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const reporterHash = await sha256(ip);
+    const comment = await env.DB.prepare(
+      "SELECT id FROM community_comments WHERE id = ? AND status = 'visible'"
+    ).bind(commentId).first();
+    if (!comment) return json({ success: false, message: "Comment not found." }, 404);
+
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO community_comment_reports
+        (comment_id, reporter_hash, reason, created_at)
+      VALUES (?, ?, ?, ?)
+    `).bind(commentId, reporterHash, reason, Math.floor(Date.now() / 1000)).run();
+
+    return json({ success: true, message: "Thank you. Your report has been recorded." });
+  } catch {
+    return json({ success: false, message: "The report could not be submitted." }, 500);
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -1718,6 +1816,14 @@ export default {
 
     if (path === "/api/me/password" && request.method === "POST") {
       return updatePassword(request, env);
+    }
+
+    if (path === "/api/community/comments" && ["GET", "POST"].includes(request.method)) {
+      return communityComments(request, env, url);
+    }
+
+    if (path === "/api/community/comments/report" && request.method === "POST") {
+      return reportCommunityComment(request, env);
     }
 
     if (path === "/api/logout" && request.method === "POST") {
