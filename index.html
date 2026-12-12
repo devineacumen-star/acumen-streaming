@@ -738,6 +738,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 #signin-page input,
 #signup-page input,
+#signup-page select,
 #verify-page input,
 #forgot-page input,
 #reset-page input {
@@ -5657,7 +5658,6 @@ async function openCommunityMember(username){
   const details=document.getElementById("community-member-details");
   const list=document.getElementById("community-feed-list");
   const token=localStorage.getItem("acumenfx_session");
-  if(!token){document.getElementById("community-feed-status").textContent="Sign in with a verified account to view member profiles.";return;}
   panel.hidden=false;list.hidden=true;details.textContent="Loading member profile…";
   try{
     const result=await accountRequest("/api/community/members?username="+encodeURIComponent(username),null,token);
@@ -5683,7 +5683,19 @@ async function openCommunityMember(username){
       try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}
       catch(error){document.getElementById("community-feed-status").textContent=error.message;}
     });
-    details.append(message);
+    if(token){
+      details.append(button);
+      const message=communityNode("button","btn btn-ghost","Message");
+      message.type="button";
+      message.addEventListener("click",async()=>{
+        try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}
+        catch(error){document.getElementById("community-feed-status").textContent=error.message;}
+      });
+      details.append(message);
+    }else{
+      const signin=communityNode("button","btn btn-ghost","Sign in to connect with this member");
+      signin.type="button";signin.addEventListener("click",()=>openAccountPage("signin"));details.append(signin);
+    }
   }catch(error){details.textContent=error.message;}
 }
 document.getElementById("community-member-back")?.addEventListener("click",()=>{
