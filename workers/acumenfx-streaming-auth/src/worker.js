@@ -1878,7 +1878,7 @@ async function privateMemberSearch(env, url, user) {
   if (q.length < 2) return json({ success: true, members: [] });
   try {
     const result = await env.DB.prepare(`
-      SELECT id, username, display_name, profile_picture
+      SELECT username, display_name, profile_picture
       FROM users
       WHERE email_verified = 1 AND id <> ?
         AND (username LIKE ? OR display_name LIKE ?)
@@ -1891,6 +1891,7 @@ async function privateMemberSearch(env, url, user) {
 }
 
 async function privateCreateDirect(request, env, user) {
+  if (!(await checkRateLimit(request, env, "private-new-chat:" + user.id, 20))) return json({ success: false, message: "Please wait before starting another chat." }, 429);
   const body = await readBody(request);
   const username = String(body?.username || "").trim().replace(/^@/, "");
   if (!/^[A-Za-z0-9_]{3,24}$/.test(username)) return json({ success: false, message: "Enter a valid member username." }, 400);
@@ -1912,6 +1913,7 @@ async function privateCreateDirect(request, env, user) {
 }
 
 async function privateCreateGroup(request, env, user) {
+  if (!(await checkRateLimit(request, env, "private-new-group:" + user.id, 5))) return json({ success: false, message: "Please wait before creating another group." }, 429);
   const body = await readBody(request);
   const name = String(body?.name || "").trim();
   const usernames = Array.isArray(body?.usernames) ? [...new Set(body.usernames.map(v => String(v || "").trim().replace(/^@/, "").toLowerCase()))] : [];
@@ -1990,7 +1992,8 @@ async function privateChatMessages(request, env, user, id) {
   }
 }
 
-async function privateCreateInvite(env, user, id) {
+async function privateCreateInvite(request, env, user, id) {
+  if (!(await checkRateLimit(request, env, "private-group-invite:" + user.id, 10))) return json({ success: false, message: "Please wait before creating another invitation." }, 429);
   const member = await env.DB.prepare("SELECT role FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
   if (!member || !["owner", "admin"].includes(member.role)) return json({ success: false, message: "Only group administrators can create invitation links." }, 403);
   const group = await env.DB.prepare("SELECT kind FROM private_conversations WHERE id = ? LIMIT 1").bind(id).first();
@@ -2002,6 +2005,7 @@ async function privateCreateInvite(env, user, id) {
 }
 
 async function privateJoinGroup(request, env, user) {
+  if (!(await checkRateLimit(request, env, "private-group-join:" + user.id, 10))) return json({ success: false, message: "Please wait before using another invitation." }, 429);
   const body = await readBody(request);
   const token = String(body?.invite_token || "");
   if (!/^[a-f0-9]{40,80}$/i.test(token)) return json({ success: false, message: "This invitation link is invalid or expired." }, 400);
@@ -2149,7 +2153,7 @@ export default {
     if (privateInviteMatch && request.method === "POST") {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
-      return privateCreateInvite(env, auth.user, Number(privateInviteMatch[1]));
+      return privateCreateInvite(request, env, auth.user, Number(privateInviteMatch[1]));
     }
 
     if (path === "/api/community/posts" && ["GET", "POST"].includes(request.method)) {
