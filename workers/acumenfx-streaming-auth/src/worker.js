@@ -284,6 +284,10 @@ async function register(request, env) {
   const username = String(body.username || "").trim();
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
+  const nationality = String(body.nationality || "").trim().slice(0, 80);
+  const gender = String(body.gender || "").trim().slice(0, 40);
+  const dateOfBirth = String(body.date_of_birth || "").trim();
+  if (dateOfBirth && (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth) || Number.isNaN(Date.parse(dateOfBirth)) || dateOfBirth > new Date().toISOString().slice(0, 10))) return json({ success: false, message: "Enter a valid date of birth." }, 400);
 
   if (!/^[a-zA-Z0-9_.-]{3,20}$/.test(username)) {
     return json({
@@ -334,9 +338,10 @@ async function register(request, env) {
 
     await env.DB.prepare(`
       INSERT INTO users
-        (id, username, email, password_hash, email_verified, created_at, updated_at)
-      VALUES (?, ?, ?, ?, 0, ?, ?)
-    `).bind(userId, username, email, passwordHash, now, now).run();
+        (id, username, email, password_hash, nationality, gender, date_of_birth, profile_visibility, email_verified, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+    `).bind(userId, username, email, passwordHash, nationality || null, gender || null, dateOfBirth || null,
+      JSON.stringify({ display_name: "verified", profile_picture: "verified", bio: "verified", nationality: "private", gender: "private", age: "private", residence: "private", languages: "private", interests: "private", occupation: "private" }), now, now).run();
 
     const verification = await createCode(env, userId, "signup");
 
