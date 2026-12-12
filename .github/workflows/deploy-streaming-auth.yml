@@ -2,6 +2,11 @@ name: Migrate and deploy AcumenFx auth Worker
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "workers/acumenfx-streaming-auth/src/worker.js"
 
 permissions:
   contents: read
