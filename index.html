@@ -1069,6 +1069,61 @@ body.player-fullscreen-active {
 
 .private-wrap{width:min(900px,100%);margin:0 auto;padding:22px 14px 120px}.private-head h1{font-size:25px;margin:0 0 7px}.private-head p,.private-help{color:var(--muted);font-size:12px;line-height:1.6}.private-panel{border:1px solid var(--line2);border-radius:13px;background:var(--panel);padding:14px;margin:12px 0}.private-panel h2{font-size:15px;margin:0 0 10px}.private-panel input,.private-message-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);padding:11px;font:inherit;font-size:13px;margin:5px 0}.private-member-results,.private-chat-list{display:grid;gap:7px;margin-top:9px}.private-member-result,.private-chat-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#ffffff05;color:var(--ink);padding:10px}.private-member-result small,.private-chat-item small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.private-status{font-size:11px;color:var(--muted);line-height:1.5}.private-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.private-chat-heading h2{margin-bottom:3px}.private-message-list{display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto;padding:10px 0}.private-message{max-width:88%;align-self:flex-start;background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:9px 11px}.private-message.mine{align-self:flex-end;background:#1685ed22;border-color:#1685ed66}.private-message-author{font-size:10px;font-weight:800;color:var(--accent);margin-bottom:4px}.private-message-body{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.private-message-time{font-size:9px;color:var(--muted);margin-top:5px;text-align:right}.private-message-form{display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px}.private-message-form textarea{min-height:48px;resize:vertical;margin:0}.private-invite-result{font-size:11px;overflow-wrap:anywhere;margin:8px 0;color:var(--muted)}.private-invite-result button{margin-top:7px}.private-empty{font-size:12px;color:var(--muted);padding:10px 2px}@media(max-width:520px){.private-message-form{grid-template-columns:1fr}.private-message-form button{width:100%}}
 
+
+/* AcumenFx visual refinement: cinematic navy, crisp typography and subtle depth */
+:root{--bg:#070b14;--card:#111b2c;--panel:#0e1727;--line:#ffffff18;--line2:#2c405d;--ink:#edf4ff;--muted:#9aabc2;--accent:#83baff;--accent2:#ffb86b;color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),radial-gradient(ellipse at 92% 16%,#4b2b2540,transparent 30rem),var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.005em}
+.hdr{background:#080e1bf0;border-bottom-color:#ffffff18;box-shadow:0 8px 30px #0003}
+.logo{letter-spacing:.13em;font-size:13px}
+.search input,.private-panel input,.community-compose textarea,.community-post-comment-form input{background:#0a1322;border-color:#2b405e}
+.search input:focus,.private-panel input:focus,.private-message-form textarea:focus,.community-compose textarea:focus{outline:2px solid #83baff66;border-color:var(--accent)}
+.sponsored-banner-inner{background:linear-gradient(110deg,#142944,#172234 58%,#30251e);border-color:#456184;border-radius:14px;box-shadow:0 12px 32px #0003}
+.sponsored-banner-label{color:var(--accent2)}
+.sponsored-banner-cta{border-color:var(--accent2);color:var(--accent2);border-radius:999px}
+.hero{background:#101a2a}
+.hero:after{background:linear-gradient(180deg,#070b1400 5%,#070b14 96%),linear-gradient(90deg,#070b14e8 0%,#070b1466 55%,#070b1400 100%)}
+.hero h1,.d-title,.member-home h1,.advertise-title,.football-page-title,.community-page-head h1,.private-head h1{letter-spacing:-.035em}
+.hero h1,.d-title,.member-home h1,.advertise-title{text-shadow:0 4px 24px #0008}
+.btn{border-radius:999px;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.btn-primary{background:linear-gradient(115deg,#f2f7ff,#a9cfff);color:#0a1424}
+.btn-accent{background:linear-gradient(115deg,#ffd09b,#ffab62);color:#1b120a}
+.btn-ghost{background:#ffffff09;border-color:#ffffff22}
+.btn:hover,.member-home-card:hover,.football-match-card:hover{transform:translateY(-1px)}
+.m-card,.community-post,.community-compose,.private-panel,.advertise-card,.advertise-contact,.football-league-group,.member-home-card{background:linear-gradient(155deg,#152238,#0d1626);border-color:#2a405e;border-radius:16px;box-shadow:0 12px 32px #0003}
+.m-card{overflow:hidden}
+.m-card:hover{border-color:#83baff88;box-shadow:0 16px 38px #0006}
+.poster{background:linear-gradient(145deg,#1b2d48,#0b1320)}
+.poster img{transition:transform .35s ease}
+.m-card:hover .poster img{transform:scale(1.035)}
+.pill-right{background:#eaf3ff;color:#101a2a}
+.rail{scroll-padding-left:12px}
+.football-match-card{background:linear-gradient(145deg,#1a2a42,#111c2e);border-color:#ffffff18;border-radius:14px}
+.football-match-card:hover{border-color:#83baff88}
+.community-wrap,.private-wrap{padding-top:26px}
+.community-compose,.community-post,.private-panel{backdrop-filter:blur(12px)}
+.community-post-avatar{background:linear-gradient(145deg,#274a70,#172b45);color:#d9eaff}
+.community-post-actions button,.community-post-comment-form input{border-color:#344b69}
+.community-compose button[type=submit],.community-post-comment-form button{background:linear-gradient(115deg,#ffd09b,#ffab62);color:#1b120a;border-radius:999px}
+.private-persistence-note{padding:10px 12px;border:1px solid #35547a;border-radius:12px;background:linear-gradient(110deg,#142944aa,#172234aa);color:#c9dcf4!important}
+.private-member-result,.private-chat-item{background:#101d30;border-color:#2a405e;border-radius:12px;padding:12px}
+.private-member-result:hover,.private-chat-item:hover{border-color:#83baff88;background:#172944}
+.private-message{background:#142238;border-color:#2d4667;border-radius:15px}
+.private-message.mine{background:linear-gradient(130deg,#183b60,#1b2d49);border-color:#548bc0}
+.private-message-author{color:#a9d2ff}
+.private-message-form textarea{background:#0a1322;border-color:#2c405d;border-radius:13px}
+.bottom{grid-template-columns:repeat(6,minmax(0,1fr));background:#080e1bf5;border-top-color:#ffffff1b;box-shadow:0 -10px 30px #0004}
+.bottom button{font-family:inherit;font-weight:700;letter-spacing:.005em}
+.bottom button[aria-current]{color:#a9d2ff;background:#83baff16}
+.bottom button .nav-icon{font-family:system-ui,sans-serif}
+.nav-more-menu{background:linear-gradient(155deg,#182944,#0d1728);border-color:#3a5578;border-radius:16px;box-shadow:0 18px 50px #000a;backdrop-filter:blur(18px)}
+.nav-more-menu button{border-radius:11px;font-family:inherit}
+.nav-more-menu button:hover,.nav-more-menu button[aria-current]{background:#83baff18;color:#d7eaff}
+.nav-more-icon{color:var(--accent)}
+.empty{border-color:#344b69;background:#101a2b}
+@media(max-width:430px){.bottom{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding-left:3px;padding-right:3px}.bottom button{font-size:8px;min-height:49px;padding:4px 1px;gap:3px}.bottom button .nav-icon{font-size:18px}.bottom button span{letter-spacing:-.02em}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 </head>
 
@@ -1346,7 +1401,7 @@ body.player-fullscreen-active {
 
 
 <section id="private-messages-page" hidden><div class="private-wrap">
-<header class="private-head"><h1>Private Messages</h1><p>Private conversations for verified AcumenFx members. Only conversation members can access these messages.</p></header>
+<header class="private-head"><h1>Private Messages</h1><p>Private conversations for verified AcumenFx members. Only conversation members can access these messages.</p><p class="private-persistence-note">Your conversations and messages are saved to your account. Leaving this screen or signing out will not erase them. Sign back in to continue where you left off.</p></header>
 <div id="private-signin-notice" class="private-panel" hidden><p>Sign in with your verified account to use private messages and groups.</p><button class="btn btn-primary" type="button" data-nav="signin">Sign In</button></div>
 <div id="private-workspace" hidden>
 <section class="private-panel"><h2>Find a member</h2><input id="private-member-search" type="search" maxlength="40" placeholder="Search verified usernames"><div id="private-member-results" class="private-member-results"></div><p id="private-search-status" class="private-status"></p></section>
@@ -1853,6 +1908,7 @@ body.player-fullscreen-active {
 </main>
 
 <div class="nav-more-menu" id="nav-more-menu" hidden aria-label="More navigation">
+  <button data-nav="community" type="button"><span class="nav-more-icon">◎</span>Community</button>
   <button data-nav="messages" type="button"><span class="nav-more-icon">✉</span>Private Messages</button>
   <button data-nav="profile" type="button"><span class="nav-more-icon">♙</span>My Profile</button>
   <button data-nav="advertise" type="button"><span class="nav-more-icon">◇</span>Advertise With Us</button>
@@ -1865,7 +1921,6 @@ body.player-fullscreen-active {
   <button data-nav="tv" type="button"><span class="nav-icon">▤</span><span>TV Shows</span></button>
   <button data-nav="mylist" type="button"><span class="nav-icon">♡</span><span>My List</span></button>
   <button data-nav="football" type="button"><span class="nav-icon">⚽</span><span>Football</span></button>
-  <button data-nav="community" type="button"><span class="nav-icon">◎</span><span>Community</span></button>
   <button id="nav-more-button" type="button" aria-expanded="false" aria-controls="nav-more-menu"><span class="nav-icon">•••</span><span>More</span></button>
 </nav>
 
