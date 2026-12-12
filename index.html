@@ -5209,6 +5209,34 @@ function communityNode(tag, className, value) {
   return node;
 }
 
+async function uploadCommunityMedia(file) {
+  if (!file) return null;
+  const token=localStorage.getItem("acumenfx_session");
+  if (!token) throw new Error("Sign in with a verified account to attach photos or videos.");
+  const form=new FormData();form.append("file",file);
+  const response=await fetch(AUTH_API+"/api/community/media",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
+  const result=await response.json();
+  if(!response.ok||!result.success)throw new Error(result.message||"Upload failed.");
+  return result.media;
+}
+function displayCommunityMedia(container, mediaId, contentType, name) {
+  if(!mediaId)return;
+  const token=localStorage.getItem("acumenfx_session");
+  const loading=communityNode("div","community-post-date","Loading attachment…");container.append(loading);
+  (async()=>{
+    try{
+      const response=await fetch(AUTH_API+"/api/community/media/"+encodeURIComponent(mediaId),{headers:token?{Authorization:"Bearer "+token}:{}});
+      if(!response.ok)throw new Error("Attachment unavailable");
+      const url=URL.createObjectURL(await response.blob());
+      if(String(contentType||"").startsWith("video/")){
+        const video=document.createElement("video");video.controls=true;video.playsInline=true;video.className="community-media";video.src=url;container.replaceChildren(video);
+      }else{
+        const image=document.createElement("img");image.className="community-media";image.alt=name||"Community attachment";image.src=url;container.replaceChildren(image);
+      }
+    }catch{loading.textContent="This attachment is not available to your account.";}
+  })();
+}
+
 function buildCommunityCommentThread(comments, handlers) {
   const fragment = document.createDocumentFragment();
   const children = new Map();
@@ -5228,6 +5256,7 @@ function buildCommunityCommentThread(comments, handlers) {
       row.append(author);
       if (comment.username) row.append(communityNode("span", "community-post-date", " @" + comment.username));
       row.append(communityNode("p", "", comment.body || ""));
+      if (comment.media_id) { const media=communityNode("div","");displayCommunityMedia(media,comment.media_id,comment.media_content_type,comment.media_original_name);row.append(media); }
       if (comment.edited_at) row.append(communityNode("small", "community-post-date", "Edited"));
       const actions = communityNode("div", "community-post-actions");
       const reply = communityNode("button", "", "Reply");
@@ -5237,12 +5266,13 @@ function buildCommunityCommentThread(comments, handlers) {
         if (existing) { existing.remove(); return; }
         const form = communityNode("form", "community-inline-reply");
         const input = communityNode("textarea", "");
-        input.maxLength = 1000; input.required = true; input.placeholder = "Write your reply…";
+        input.maxLength = 1000; input.placeholder = "Write your reply…";
+        const file=communityNode("input","");file.type="file";file.accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
         const send = communityNode("button", "", "Send reply"); send.type = "submit";
-        form.append(input, send);
+        form.append(input,file,send);
         form.addEventListener("submit", async event => {
           event.preventDefault(); send.disabled = true;
-          try { await handlers.reply(comment, input.value); form.remove(); }
+          try { const attachment=file.files[0]?await uploadCommunityMedia(file.files[0]):null; if(!input.value.trim()&&!attachment)throw new Error("Write a reply or choose a photo/video."); await handlers.reply(comment, input.value, attachment?.id); form.remove(); }
           catch (error) { window.alert(error.message); send.disabled = false; }
         });
         row.append(form);
