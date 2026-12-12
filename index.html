@@ -25,6 +25,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   gap:10px;height:54px;padding:0 14px;background:rgba(7,10,10,.94);
   backdrop-filter:blur(14px);border-bottom:1px solid var(--line)
 }
+.site-back-button{height:36px;min-width:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:9px;background:#ffffff08;color:var(--ink);padding:0 9px;font-size:18px;font-weight:800;flex:none}
+.site-back-button:disabled{opacity:.35}
 .sponsored-banner{margin:10px auto 0;max-width:1180px;padding:0 14px}
 .sponsored-banner-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:11px 14px;border:1px solid #2a3a32;border-radius:10px;
@@ -1145,6 +1147,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 
 <body>
 <header class="hdr">
+  <button class="site-back-button" id="site-back-button" type="button" aria-label="Go back" title="Go back">‹</button>
   <a class="logo" href="#" id="go-home">
     <svg class="logo-symbol" viewBox="0 0 100 100"
       role="img" aria-label="AcumenFx symbol">
@@ -3274,6 +3277,7 @@ document.addEventListener("click", event => {
   }
   const nav = event.target.closest("[data-nav]");
   if (nav) {
+    history.pushState({acumenView:nav.dataset.nav},"",location.pathname+location.search);
     activateNav(nav.dataset.nav);
     switch (nav.dataset.nav) {
       case "home":
@@ -3310,12 +3314,14 @@ document.addEventListener("click", event => {
   }
   if (event.target.closest("#go-home")) {
     event.preventDefault();
+    history.pushState({acumenView:"home"},"",location.pathname+location.search);
     activateNav("home");
     setBrowseMode("all");
     goHome();
     loadCatalog(false);
   }
   if (event.target.closest("#btn-mylist")) {
+    history.pushState({acumenView:"mylist"},"",location.pathname+location.search);
     activateNav("mylist");
     showMyList();
   }
@@ -3531,16 +3537,37 @@ $("#load-more").addEventListener("click", () => {
 
 /* ---------- Browser navigation ---------- */
 
-window.addEventListener("popstate", () => {
+function restoreAcumenView(view) {
+  if (view === "detail") {
+    const url = new URL(location.href);
+    const id = url.searchParams.get("watch");
+    if (id) openDetail(id,url.searchParams.get("type")==="tv"?"tv":"movie");
+    return;
+  }
+  switch(view || "home") {
+    case "movies": activateNav("movies");setBrowseMode("movie");goHome();loadCatalog(false);break;
+    case "tv": activateNav("tv");setBrowseMode("tv");goHome();loadCatalog(false);break;
+    case "mylist": activateNav("mylist");showMyList();break;
+    case "advertise": activateNav("advertise");openAdvertisePage();break;
+    case "football": activateNav("football");openFootballPage();break;
+    case "community": activateNav("community");openCommunityPage();break;
+    case "messages": activateNav("messages");openPrivateMessages();break;
+    case "profile": activateNav("profile");openProfilePage();break;
+    case "signin": activateNav("signin");openAccountPage("signin");break;
+    case "signup": activateNav("signup");openAccountPage("signup");break;
+    default: activateNav("home");setBrowseMode("all");goHome();loadCatalog(false);break;
+  }
+}
+window.addEventListener("popstate", event => {
   const url = new URL(location.href);
   const id = url.searchParams.get("watch");
   const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
   if (id) openDetail(id,type);
-  else {
-    activateNav("home");
-    goHome();
-    loadCatalog(false);
-  }
+  else restoreAcumenView(event.state?.acumenView || "home");
+});
+document.getElementById("site-back-button")?.addEventListener("click",()=>{
+  if(history.state?.acumenView || history.state?.view==="detail" || new URL(location.href).searchParams.has("watch")) history.back();
+  else restoreAcumenView("home");
 });
 
 /* ---------- Startup ---------- */
