@@ -1683,6 +1683,7 @@ async function communityComments(request, env, url) {
     if (!existing || existing.user_id !== user.id) return json({ success: false, message: "You can only manage your own comment." }, 403);
     if (now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited or deleted during the first 50 seconds." }, 403);
     if (action === "delete") {
+      await env.DB.prepare("UPDATE community_comments SET parent_id = NULL WHERE parent_id = ?").bind(id).run();
       await env.DB.prepare("UPDATE community_comments SET status = 'hidden', body = 'This comment was deleted.' WHERE id = ?").bind(id).run();
       return json({ success: true, message: "Comment deleted." });
     }
@@ -1839,6 +1840,7 @@ async function communityPosts(request, env, url) {
       if (!existing || existing.user_id !== user.id) return json({ success: false, message: "You can only manage your own comment." }, 403);
       if (now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited or deleted during the first 50 seconds." }, 403);
       if (action === "delete") {
+        await env.DB.prepare("UPDATE community_post_comments SET parent_comment_id = NULL WHERE parent_comment_id = ?").bind(id).run();
         await env.DB.prepare("UPDATE community_post_comments SET status = 'hidden', body = 'This comment was deleted.' WHERE id = ?").bind(id).run();
         return json({ success: true, message: "Comment deleted." });
       }
