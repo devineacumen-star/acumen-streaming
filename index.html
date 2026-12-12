@@ -1066,6 +1066,9 @@ body.player-fullscreen-active {
 .community-comment-body{font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
 .community-comment-report{padding:4px 7px;font-size:9px;border-color:var(--line2);color:var(--muted)}
 
+
+.private-wrap{width:min(900px,100%);margin:0 auto;padding:22px 14px 120px}.private-head h1{font-size:25px;margin:0 0 7px}.private-head p,.private-help{color:var(--muted);font-size:12px;line-height:1.6}.private-panel{border:1px solid var(--line2);border-radius:13px;background:var(--panel);padding:14px;margin:12px 0}.private-panel h2{font-size:15px;margin:0 0 10px}.private-panel input,.private-message-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);padding:11px;font:inherit;font-size:13px;margin:5px 0}.private-member-results,.private-chat-list{display:grid;gap:7px;margin-top:9px}.private-member-result,.private-chat-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;background:#ffffff05;color:var(--ink);padding:10px}.private-member-result small,.private-chat-item small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.private-status{font-size:11px;color:var(--muted);line-height:1.5}.private-chat-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.private-chat-heading h2{margin-bottom:3px}.private-message-list{display:flex;flex-direction:column;gap:8px;max-height:48vh;overflow:auto;padding:10px 0}.private-message{max-width:88%;align-self:flex-start;background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:9px 11px}.private-message.mine{align-self:flex-end;background:#1685ed22;border-color:#1685ed66}.private-message-author{font-size:10px;font-weight:800;color:var(--accent);margin-bottom:4px}.private-message-body{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.private-message-time{font-size:9px;color:var(--muted);margin-top:5px;text-align:right}.private-message-form{display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px}.private-message-form textarea{min-height:48px;resize:vertical;margin:0}.private-invite-result{font-size:11px;overflow-wrap:anywhere;margin:8px 0;color:var(--muted)}.private-invite-result button{margin-top:7px}.private-empty{font-size:12px;color:var(--muted);padding:10px 2px}@media(max-width:520px){.private-message-form{grid-template-columns:1fr}.private-message-form button{width:100%}}
+
 </style>
 </head>
 
@@ -1340,6 +1343,19 @@ body.player-fullscreen-active {
     <div id="community-feed-list" class="community-feed-list"></div>
   </div>
 </section>
+
+
+<section id="private-messages-page" hidden><div class="private-wrap">
+<header class="private-head"><h1>Private Messages</h1><p>Private conversations for verified AcumenFx members. Only conversation members can access these messages.</p></header>
+<div id="private-signin-notice" class="private-panel" hidden><p>Sign in with your verified account to use private messages and groups.</p><button class="btn btn-primary" type="button" data-nav="signin">Sign In</button></div>
+<div id="private-workspace" hidden>
+<section class="private-panel"><h2>Find a member</h2><input id="private-member-search" type="search" maxlength="40" placeholder="Search verified usernames"><div id="private-member-results" class="private-member-results"></div><p id="private-search-status" class="private-status"></p></section>
+<section class="private-panel"><h2>Create a private group</h2><form id="private-group-form"><input name="group_name" maxlength="60" placeholder="Group name" required><input name="usernames" maxlength="500" placeholder="Member usernames, separated by commas" required><p class="private-help">Add 1 to 20 other verified members. Your account is added automatically.</p><button class="btn btn-primary" type="submit">Create Private Group</button></form><p id="private-group-status" class="private-status"></p></section>
+<section class="private-panel"><h2>Your private conversations</h2><button id="private-refresh" class="btn btn-ghost" type="button">Refresh</button><div id="private-chat-list" class="private-chat-list"></div><p id="private-list-status" class="private-status"></p></section>
+<section id="private-active-chat" class="private-panel" hidden><div class="private-chat-heading"><div><h2 id="private-chat-title">Conversation</h2><p id="private-chat-subtitle" class="private-help"></p></div><button id="private-chat-refresh" class="btn btn-ghost" type="button">Refresh</button></div>
+<div id="private-invite-tools" hidden><button id="private-create-invite" class="btn btn-ghost" type="button">Create group invitation link</button><div id="private-invite-result" class="private-invite-result"></div></div>
+<div id="private-message-list" class="private-message-list" aria-live="polite"></div><form id="private-message-form" class="private-message-form"><textarea name="body" maxlength="4000" rows="2" placeholder="Write a private message…" required></textarea><button class="btn btn-primary" type="submit">Send</button></form><p id="private-message-status" class="private-status"></p></section>
+</div></div></section>
 
 <!-- Football Matches page -->
 <section id="football-page" hidden>
@@ -1837,6 +1853,7 @@ body.player-fullscreen-active {
 </main>
 
 <div class="nav-more-menu" id="nav-more-menu" hidden aria-label="More navigation">
+  <button data-nav="messages" type="button"><span class="nav-more-icon">✉</span>Private Messages</button>
   <button data-nav="profile" type="button"><span class="nav-more-icon">♙</span>My Profile</button>
   <button data-nav="advertise" type="button"><span class="nav-more-icon">◇</span>Advertise With Us</button>
   <button data-nav="signin" type="button"><span class="nav-more-icon">↪</span>Sign In</button>
@@ -3201,6 +3218,9 @@ document.addEventListener("click", event => {
         break;
       case "community":
         openCommunityPage();
+        break;
+      case "messages":
+        openPrivateMessages();
         break;
       case "profile":
         openProfilePage();
@@ -5242,6 +5262,63 @@ document.getElementById("community-post-form")?.addEventListener("submit",async 
     form.reset();status.textContent=result.message;await loadCommunityFeed();
   }catch(error){status.textContent=error.message;}
   finally{button.disabled=false;button.textContent="Publish post";}
+});
+</script>
+
+
+<script>
+let privateActiveConversation=null,privateActiveKind=null,privateActiveTitle="";
+function privateToken(){return localStorage.getItem("acumenfx_session");}
+function privateNode(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+function privateStatus(id,value){const n=document.getElementById(id);if(n)n.textContent=value||"";}
+async function openPrivateMessages(){
+ const main=document.querySelector("main"),page=document.getElementById("private-messages-page");if(!main||!page)return;
+ stopPlayer();closeFootballPlayer();Array.from(main.children).forEach(s=>s.hidden=s!==page);page.hidden=false;activateNav("messages");
+ const signed=Boolean(privateToken());document.getElementById("private-signin-notice").hidden=signed;document.getElementById("private-workspace").hidden=!signed;if(!signed)return;
+ await loadPrivateChats();
+ const invite=new URLSearchParams(location.search).get("groupInvite");
+ if(invite){try{const joined=await accountRequest("/api/private/groups/join",{invite_token:invite},privateToken());history.replaceState({},"",location.pathname);privateStatus("private-list-status",joined.message);await loadPrivateChats();await openPrivateChat(joined.conversation_id);}catch(e){privateStatus("private-list-status",e.message);}}
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+async function loadPrivateChats(){
+ const list=document.getElementById("private-chat-list");list.replaceChildren();privateStatus("private-list-status","Loading your private conversations…");
+ try{const r=await accountRequest("/api/private/chats",null,privateToken());if(!r.conversations.length){privateStatus("private-list-status","No private conversations yet. Search for a verified member or create a private group.");return;}privateStatus("private-list-status","");
+ r.conversations.forEach(c=>{const title=c.kind==="group"?c.name:(c.other_name||c.other_username||"Private chat"),b=privateNode("button","private-chat-item"),info=privateNode("span","");b.type="button";info.append(privateNode("strong","",title||"Private group"),privateNode("small","",c.kind==="group"?"Private group · "+c.member_count+" members":"Private one-to-one chat"));b.append(info,privateNode("span","",c.last_message?String(c.last_message).slice(0,45):"Open"));b.addEventListener("click",()=>openPrivateChat(c.id,c.kind,title));list.append(b);});
+ }catch(e){privateStatus("private-list-status",e.message);}
+}
+async function openPrivateChat(id,kind,title){
+ privateActiveConversation=Number(id);const r=await accountRequest("/api/private/chats",null,privateToken()).catch(()=>null),c=r?.conversations?.find(x=>Number(x.id)===privateActiveConversation);
+ privateActiveKind=kind||c?.kind||"direct";privateActiveTitle=title||(privateActiveKind==="group"?c?.name:c?.other_name)||"Private conversation";
+ document.getElementById("private-active-chat").hidden=false;document.getElementById("private-chat-title").textContent=privateActiveTitle;
+ document.getElementById("private-chat-subtitle").textContent=privateActiveKind==="group"?"Private group. Only added members can access its messages.":"Private one-to-one conversation.";
+ document.getElementById("private-invite-tools").hidden=privateActiveKind!=="group";document.getElementById("private-invite-result").replaceChildren();await loadPrivateMessages();document.getElementById("private-active-chat").scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function loadPrivateMessages(){
+ if(!privateActiveConversation)return;const list=document.getElementById("private-message-list");list.replaceChildren();
+ try{const r=await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",null,privateToken());if(!r.messages.length)list.append(privateNode("div","private-empty","This is the beginning of your private conversation."));
+ r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"),privateNode("div","private-message-body",m.body),privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
+ }catch(e){privateStatus("private-message-status",e.message);}
+}
+document.getElementById("private-member-search")?.addEventListener("input",async e=>{
+ const q=e.target.value.trim(),box=document.getElementById("private-member-results");box.replaceChildren();if(q.length<2){privateStatus("private-search-status","Enter at least two characters to search.");return;}
+ privateStatus("private-search-status","Searching verified members…");try{const r=await accountRequest("/api/private/members?q="+encodeURIComponent(q),null,privateToken());if(!r.members.length){privateStatus("private-search-status","No matching verified members found.");return;}privateStatus("private-search-status","");
+ r.members.forEach(m=>{const b=privateNode("button","private-member-result"),info=privateNode("span","");b.type="button";info.append(privateNode("strong","",m.display_name||m.username),privateNode("small","","@"+m.username));b.append(info,privateNode("span","","Message"));b.addEventListener("click",async()=>{try{const x=await accountRequest("/api/private/chats",{username:m.username},privateToken());await loadPrivateChats();await openPrivateChat(x.conversation_id,"direct",m.display_name||m.username);}catch(err){privateStatus("private-search-status",err.message);}});box.append(b);});
+ }catch(err){privateStatus("private-search-status",err.message);}
+});
+document.getElementById("private-group-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();const f=e.currentTarget,b=f.querySelector('[type="submit"]');b.disabled=true;privateStatus("private-group-status","Creating your private group…");
+ try{const usernames=f.elements.usernames.value.split(",").map(x=>x.trim()).filter(Boolean),name=f.elements.group_name.value;const r=await accountRequest("/api/private/groups",{name,usernames},privateToken());f.reset();privateStatus("private-group-status",r.message);await loadPrivateChats();await openPrivateChat(r.conversation_id,"group",name);}catch(err){privateStatus("private-group-status",err.message);}finally{b.disabled=false;}
+});
+document.getElementById("private-message-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();if(!privateActiveConversation)return;const f=e.currentTarget,b=f.querySelector('[type="submit"]'),body=f.elements.body.value.trim();if(!body)return;b.disabled=true;
+ try{await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",{body},privateToken());f.reset();await loadPrivateMessages();await loadPrivateChats();}catch(err){privateStatus("private-message-status",err.message);}finally{b.disabled=false;}
+});
+document.getElementById("private-refresh")?.addEventListener("click",loadPrivateChats);
+document.getElementById("private-chat-refresh")?.addEventListener("click",loadPrivateMessages);
+document.getElementById("private-create-invite")?.addEventListener("click",async()=>{
+ if(!privateActiveConversation)return;const out=document.getElementById("private-invite-result");out.textContent="Creating a secure invitation link…";
+ try{const r=await accountRequest("/api/private/groups/"+privateActiveConversation+"/invite",{},privateToken()),link=location.origin+location.pathname+"?groupInvite="+encodeURIComponent(r.invite_token);out.replaceChildren(privateNode("div","","This invitation expires in 7 days. Share it only with people you want to invite."),privateNode("div","",link));const b=privateNode("button","btn btn-ghost","Copy invitation link");b.type="button";b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(link);b.textContent="Link copied";}catch{b.textContent="Select and copy the link above";}});out.append(b);
+ }catch(e){out.textContent=e.message;}
 });
 </script>
 
