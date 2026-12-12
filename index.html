@@ -5411,7 +5411,11 @@ async function loadCommunityFeed() {
             }));
           }
           commentsLoaded=true;
-        } catch(error) { commentsStatus.textContent=error.message; }
+          commentsButton.textContent="Comments ("+data.comments.length+")";
+        } catch(error) {
+          commentsLoaded=false;
+          commentsStatus.textContent=error.message || "Comments could not be loaded.";
+        }
       }
       commentsButton.addEventListener("click",async()=>{
         commentsArea.hidden=!commentsArea.hidden;
@@ -5420,15 +5424,20 @@ async function loadCommunityFeed() {
       });
       commentForm.addEventListener("submit",async event=>{
         event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
+        commentsArea.hidden=false;
+        commentsStatus.textContent="Posting your comment…";
         try{
           const uploaded=attachment.files[0]?await uploadCommunityMedia(attachment.files[0]):null;
           if(!message.value.trim()&&!uploaded)throw new Error("Write a comment or choose a photo/video.");
           const data={post_id:post.id,body:message.value,guest_name:guestName.value,media_id:uploaded?.id};
           const response=await accountRequest("/api/community/posts",data,localStorage.getItem("acumenfx_session"));
           message.value="";guestName.value="";attachment.value="";
-          commentsLoaded=false;await refreshPostComments();
-          commentsStatus.textContent=response.message;
-        }catch(error){commentsStatus.textContent=error.message;}
+          commentsLoaded=false;
+          await refreshPostComments();
+          commentsStatus.textContent=response.message || "Your comment has been posted.";
+        }catch(error){
+          commentsStatus.textContent=error.message || "Your comment could not be posted.";
+        }
         finally{submit.disabled=false;submit.textContent="Post comment";}
       });
       reportButton.addEventListener("click",async()=>{
