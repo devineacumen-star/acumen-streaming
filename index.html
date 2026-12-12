@@ -939,6 +939,35 @@ button:disabled{opacity:.5;cursor:not-allowed}
   border: 0 !important;
 }
 
+.football-player-controls {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.football-player-wrap.player-expanded {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 12px !important;
+  background: #000 !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.football-player-wrap.player-expanded .football-player-frame {
+  width: 100% !important;
+  height: calc(100dvh - 68px) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: auto !important;
+  flex: 1 1 auto;
+}
+
 body.player-fullscreen-active {
   overflow: hidden !important;
 }
@@ -1235,6 +1264,10 @@ body.player-fullscreen-active {
       <p id="football-match-venue" class="note"></p>
       <p id="football-match-detail-status" class="note"></p>
       <div id="embed-sportex-player-wrap" class="football-player-wrap" hidden>
+  <div class="football-player-controls">
+    <button id="football-fullscreen" class="player-choice" type="button"
+      aria-pressed="false">⛶ Fullscreen</button>
+  </div>
   <iframe
     id="embed-sportex-player"
     title="Football live stream"
@@ -2665,8 +2698,8 @@ function mountPlayer(url, providerName, title, playback) {
   $("#player-wrap").hidden = false;
   $("#close-player").hidden = false;
   $("#player-title").textContent = `${providerName}: ${title}`;
-  $("#player-note").textContent =
-    "This is an external embedded stream. Download is available only when a provider supplies a direct, authorized video file.";
+  $("#player-download").textContent = "↓ Download movie";
+  $("#player-note").textContent = "";
 
   const frame = document.createElement("iframe");
   frame.src = url;
@@ -2708,9 +2741,8 @@ $("#player-download").addEventListener("click", async () => {
   const source = video?.currentSrc || video?.src || "";
 
   if (!video || !source) {
-    downloadButton.textContent = "Download unavailable for this source";
-    $("#player-note").textContent =
-      "This movie is playing in an external embedded player. Its provider does not expose a direct video file to AcumenFx, so there is no downloadable file available from this source. You can try another player source if one is offered.";
+    downloadButton.textContent = "Download not available";
+    $("#player-note").textContent = "Download not available for this video.";
     return;
   }
 
@@ -2737,9 +2769,8 @@ $("#player-download").addEventListener("click", async () => {
     downloadButton.textContent = "Download started";
     $("#player-note").textContent = "Your download has started.";
   } catch (error) {
-    downloadButton.textContent = "Download unavailable for this source";
-    $("#player-note").textContent =
-      "This video source does not permit direct downloading from AcumenFx.";
+    downloadButton.textContent = "Download not available";
+    $("#player-note").textContent = "Download not available for this video.";
   } finally {
     if (objectUrl) setTimeout(() => URL.revokeObjectURL(objectUrl), 30000);
   }
@@ -3547,6 +3578,12 @@ async function openFootballMatch(match, server, sourceIndex = 0) {
 }
 
 function closeFootballPlayer() {
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  if (document.fullscreenElement === playerWrap) {
+    document.exitFullscreen().catch(() => {});
+  }
+  playerWrap?.classList.remove("player-expanded");
+  document.body.classList.remove("player-fullscreen-active");
   const fixtures = document.getElementById("football-fixtures");
   const detail = document.getElementById("football-match-detail");
   const playerWrap = document.getElementById("embed-sportex-player-wrap");
@@ -3577,6 +3614,54 @@ function escapeFootballText(value) {
     return entities[character];
   });
 }
+
+const footballFullscreenButton = document.getElementById("football-fullscreen");
+
+if (footballFullscreenButton) {
+  footballFullscreenButton.addEventListener("click", async () => {
+    const playerWrap = document.getElementById("embed-sportex-player-wrap");
+    if (!playerWrap) return;
+
+    if (document.fullscreenElement === playerWrap) {
+      try { await document.exitFullscreen(); } catch {}
+      playerWrap.classList.remove("player-expanded");
+      document.body.classList.remove("player-fullscreen-active");
+      footballFullscreenButton.textContent = "⛶ Fullscreen";
+      footballFullscreenButton.setAttribute("aria-pressed", "false");
+      return;
+    }
+
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      if (playerWrap.requestFullscreen) {
+        await playerWrap.requestFullscreen();
+        footballFullscreenButton.textContent = "⛶ Exit fullscreen";
+        footballFullscreenButton.setAttribute("aria-pressed", "true");
+        return;
+      }
+    } catch {
+      // Use the same expanded-screen fallback as the movie player.
+    }
+
+    const expanded = playerWrap.classList.toggle("player-expanded");
+    document.body.classList.toggle("player-fullscreen-active", expanded);
+    footballFullscreenButton.textContent =
+      expanded ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+    footballFullscreenButton.setAttribute("aria-pressed", String(expanded));
+  });
+}
+
+document.addEventListener("fullscreenchange", () => {
+  const playerWrap = document.getElementById("embed-sportex-player-wrap");
+  if (!playerWrap || document.fullscreenElement === playerWrap) return;
+  if (!document.fullscreenElement) {
+    footballFullscreenButton?.setAttribute("aria-pressed", "false");
+    if (footballFullscreenButton &&
+        !playerWrap.classList.contains("player-expanded")) {
+      footballFullscreenButton.textContent = "⛶ Fullscreen";
+    }
+  }
+});
 
 const footballBackButton = document.getElementById("football-match-back");
 
