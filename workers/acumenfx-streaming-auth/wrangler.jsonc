@@ -26,5 +26,11 @@
       "database_name": "acumenfx-streaming-users",
       "database_id": "2c5f798d-f4bf-44b0-8ccb-4271804b242e"
     }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "acumenfx-community-media"
+    }
   ]
 }
