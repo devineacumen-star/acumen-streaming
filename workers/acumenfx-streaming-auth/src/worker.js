@@ -1748,7 +1748,6 @@ async function canViewCommunityPost(env, postId, viewerId) {
                   OR viewer_link.user_low_id = author_link.user_high_id OR viewer_link.user_high_id = author_link.user_high_id)
             WHERE (author_link.user_low_id = p.user_id OR author_link.user_high_id = p.user_id)
               AND (viewer_link.user_low_id = ? OR viewer_link.user_high_id = ?)
-              AND author_link.user_low_id <> ? AND author_link.user_high_id <> ?
           )
         )
         OR (
