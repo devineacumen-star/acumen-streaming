@@ -1347,7 +1347,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
     <p class="community-comments-status" role="status">Loading comments…</p>
     <form class="community-comments-form">
       <input name="guest_name" maxlength="24" placeholder="Your name (optional)">
-      <textarea name="body" maxlength="1000" placeholder="Write a comment…" required></textarea>
+      <textarea name="body" maxlength="1000" placeholder="Write a comment…"></textarea>
+      <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" aria-label="Attach a photo or video">
       <button type="submit">Post comment</button>
     </form>
     <div class="community-comments-list"></div>
@@ -1375,7 +1376,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
       <h2>Share something with the community</h2>
       <p id="community-compose-note">Sign in with your verified account to publish a post.</p>
       <form id="community-post-form" hidden>
-        <textarea name="body" maxlength="2000" placeholder="What would you like to share?" required></textarea>
+        <textarea name="body" maxlength="2000" placeholder="What would you like to share?"></textarea>
+        <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" aria-label="Attach a photo or video">
         <label for="community-post-audience">Who can see this post?</label>
         <select id="community-post-audience" name="audience">
           <option value="public">Public</option>
@@ -5345,6 +5347,7 @@ async function loadCommunityFeed() {
       author.append(communityNode("div","community-post-date",new Date(post.created_at*1000).toLocaleString()));
       head.append(avatar,author);
       card.append(head,communityNode("p","community-post-body",post.body));
+      if(post.media_id){const media=communityNode("div","");displayCommunityMedia(media,post.media_id,post.media_content_type,post.media_original_name);card.append(media);}
       const audienceNames={public:"Public",friends:"Friends",friends_of_friends:"Friends of Friends",custom:"Selected Members"};
       card.append(communityNode("div","community-post-date","Visible to: "+(audienceNames[post.audience]||"Public")));
       const actions=communityNode("div","community-post-actions");
@@ -5364,8 +5367,9 @@ async function loadCommunityFeed() {
       guestName.hidden=Boolean(token);
       const message=communityNode("textarea","");
       message.name="body";message.maxLength=1000;message.required=true;message.placeholder="Write a comment…";
+      const attachment=communityNode("input","");attachment.type="file";attachment.name="attachment";attachment.accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm";
       const submit=communityNode("button","","Post comment");submit.type="submit";
-      commentForm.append(guestName,message,submit);
+      commentForm.append(guestName,message,attachment,submit);
       commentsArea.append(commentsStatus,commentsList,commentForm);
       card.append(commentsArea);
       let commentsLoaded=false;
@@ -5379,7 +5383,7 @@ async function loadCommunityFeed() {
           else {
             commentsStatus.textContent="";
             commentsList.append(buildCommunityCommentThread(data.comments,{
-              reply: async (comment,body) => { await accountRequest("/api/community/posts",{post_id:post.id,parent_comment_id:comment.id,body},localStorage.getItem("acumenfx_session")); await refreshPostComments(); },
+              reply: async (comment,body,media_id) => { await accountRequest("/api/community/posts",{post_id:post.id,parent_comment_id:comment.id,body,media_id},localStorage.getItem("acumenfx_session")); await refreshPostComments(); },
               edit: async (comment,body) => { await accountRequest("/api/community/posts",{post_id:post.id,action:"edit",comment_id:comment.id,body},localStorage.getItem("acumenfx_session")); await refreshPostComments(); },
               remove: async comment => { await accountRequest("/api/community/posts",{post_id:post.id,action:"delete",comment_id:comment.id},localStorage.getItem("acumenfx_session")); await refreshPostComments(); }
             }));
@@ -5395,9 +5399,11 @@ async function loadCommunityFeed() {
       commentForm.addEventListener("submit",async event=>{
         event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
         try{
-          const data={post_id:post.id,body:message.value,guest_name:guestName.value};
+          const uploaded=attachment.files[0]?await uploadCommunityMedia(attachment.files[0]):null;
+          if(!message.value.trim()&&!uploaded)throw new Error("Write a comment or choose a photo/video.");
+          const data={post_id:post.id,body:message.value,guest_name:guestName.value,media_id:uploaded?.id};
           const response=await accountRequest("/api/community/posts",data,localStorage.getItem("acumenfx_session"));
-          message.value="";guestName.value="";
+          message.value="";guestName.value="";attachment.value="";
           commentsLoaded=false;await refreshPostComments();
           commentsStatus.textContent=response.message;
         }catch(error){commentsStatus.textContent=error.message;}
@@ -5536,8 +5542,10 @@ document.getElementById("community-post-form")?.addEventListener("submit",async 
     const audienceUsernames=audience==="custom"
       ? form.elements.audience_usernames.value.split(",").map(value=>value.trim().replace(/^@/,"")).filter(Boolean)
       : [];
+    const uploaded=form.elements.attachment.files[0]?await uploadCommunityMedia(form.elements.attachment.files[0]):null;
+    if(!form.elements.body.value.trim()&&!uploaded)throw new Error("Write a post or choose a photo/video.");
     const result=await accountRequest("/api/community/posts",{
-      body:form.elements.body.value,audience,audience_usernames:audienceUsernames
+      body:form.elements.body.value,audience,audience_usernames:audienceUsernames,media_id:uploaded?.id
     },localStorage.getItem("acumenfx_session"));
     form.reset();status.textContent=result.message;await loadCommunityFeed();
   }catch(error){status.textContent=error.message;}
