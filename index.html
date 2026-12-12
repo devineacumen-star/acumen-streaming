@@ -662,6 +662,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .community-post-comment-form input{min-height:38px;border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--ink);padding:8px 10px;font:inherit;font-size:12px}
 .community-post-comment-form textarea{min-height:66px}
 .community-empty{padding:24px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:12px;font-size:12px}
+.community-compose select,.community-compose input,.community-compose textarea,.community-member-search input,.profile-bio-form textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);font:inherit;font-size:13px}
+.community-compose label,.profile-bio-form label{display:block;margin:10px 0 6px;color:var(--muted);font-size:12px;font-weight:600}
+.community-member-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
+.community-member-search #community-member-search-results{grid-column:1/-1}
+.community-member-search #community-member-search-results button{display:block;width:100%;padding:9px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink)}
+.profile-bio-form{display:grid;gap:8px;margin:18px 0}
+.profile-bio-form .note{min-height:18px}
+.community-member-avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;margin:8px 0}
+
 
 /* AcumenFx Account Pages */
 
@@ -1352,6 +1361,11 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
     <header class="community-page-head">
       <h1>Community</h1>
       <p>Share your thoughts, meet other members and join the conversation.</p>
+      <div class="community-member-search">
+        <input id="community-member-search" type="search" maxlength="40" placeholder="Find a verified member by username or name">
+        <button id="community-member-search-button" class="btn btn-ghost" type="button">Find Members</button>
+        <div id="community-member-search-results"></div>
+      </div>
     </header>
     <section class="community-compose" aria-label="Create a community post">
       <h2>Share something with the community</h2>
@@ -1373,6 +1387,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
     <section id="community-friends-panel" class="community-compose" hidden>
       <h2>Friend requests</h2>
       <div id="community-friend-requests"></div>
+      <h2>Your friends</h2>
+      <div id="community-friends-list"></div>
       <p id="community-friends-status" class="note"></p>
     </section>
     <section id="community-member-panel" class="community-compose" hidden>
@@ -5308,6 +5324,26 @@ async function loadCommunityFeed() {
   }
 }
 
+document.getElementById("community-member-search-button")?.addEventListener("click",async()=>{
+  const input=document.getElementById("community-member-search");
+  const results=document.getElementById("community-member-search-results");
+  const query=input.value.trim();
+  results.replaceChildren();
+  if(query.length<2){results.textContent="Enter at least two characters.";return;}
+  const token=localStorage.getItem("acumenfx_session");
+  if(!token){results.textContent="Sign in with a verified account to find members.";return;}
+  results.textContent="Searching…";
+  try{
+    const data=await accountRequest("/api/private/members?q="+encodeURIComponent(query),null,token);
+    results.replaceChildren();
+    if(!data.members.length){results.textContent="No verified members found.";return;}
+    data.members.forEach(member=>{
+      const button=communityNode("button","",member.display_name||member.username);
+      button.type="button";button.addEventListener("click",()=>openCommunityMember(member.username));results.append(button);
+    });
+  }catch(error){results.textContent=error.message;}
+});
+
 document.getElementById("community-post-audience")?.addEventListener("change",event=>{
   const field=document.getElementById("community-post-audience-members");
   if(field){field.hidden=event.target.value!=="custom";field.required=event.target.value==="custom";}
@@ -5323,6 +5359,14 @@ async function loadCommunityFriendRequests(){
   list.replaceChildren();
   try{
     const result=await accountRequest("/api/community/friends",null,token);
+    const friendsList=document.getElementById("community-friends-list");
+    friendsList.replaceChildren();
+    (result.friends||[]).forEach(friend=>{
+      const friendButton=communityNode("button","",friend.display_name||friend.username);
+      friendButton.type="button";
+      friendButton.addEventListener("click",()=>openCommunityMember(friend.username));
+      friendsList.append(friendButton);
+    });
     if(!result.incoming.length){status.textContent="No new friend requests.";return;}
     status.textContent="";
     result.incoming.forEach(request=>{
@@ -5357,8 +5401,10 @@ async function openCommunityMember(username){
     const member=result.member;details.replaceChildren();
     const heading=communityNode("h2","",member.display_name);
     const handle=communityNode("p","community-post-date","@"+member.username);
+    details.append(heading,handle);
+    if(member.profile_picture){const avatar=document.createElement("img");avatar.className="community-member-avatar";avatar.src=member.profile_picture;avatar.alt="Profile picture";details.append(avatar);}
     const bio=communityNode("p","",member.bio||"This member hasn't added a biography yet.");
-    details.append(heading,handle,bio);
+    details.append(bio);
     const button=communityNode("button","btn btn-primary","");
     button.type="button";
     if(member.friendship==="self"){button.textContent="This is your profile";button.disabled=true;}
