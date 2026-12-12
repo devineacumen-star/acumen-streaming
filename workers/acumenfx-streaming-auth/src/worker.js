@@ -1699,7 +1699,7 @@ async function communityComments(request, env, url) {
   const title = String(body?.target_title || "").trim().slice(0, 160);
   const mediaId = String(body?.media_id || "").trim() || null;
   const parentId = body?.parent_id ? Number(body.parent_id) : null;
-  if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+  if ((!message && !mediaId) || message.length > 1000) return json({ success: false, message: "Write a comment or attach a photo/video (up to 1,000 characters)." }, 400);
   if (mediaId) {
     const media = await env.DB.prepare("SELECT id FROM community_media WHERE id = ? AND owner_user_id = ?").bind(mediaId, user?.id || "").first();
     if (!media || !user) return json({ success: false, message: "That attachment is not available to your account." }, 403);
@@ -1890,10 +1890,15 @@ async function communityPosts(request, env, url) {
 
   if (!user) return json({ success: false, message: "Sign in with a verified account to publish a post." }, 401);
   const message = String(body?.body || "").trim();
+  const mediaId = String(body?.media_id || "").trim() || null;
   const audience = String(body?.audience || "public");
   const allowedAudiences = ["public", "friends", "friends_of_friends", "custom"];
-  if (!message || message.length > 2000) return json({ success: false, message: "Write a post of up to 2,000 characters." }, 400);
+  if ((!message && !mediaId) || message.length > 2000) return json({ success: false, message: "Write a post of up to 2,000 characters or attach a photo/video." }, 400);
   if (!allowedAudiences.includes(audience)) return json({ success: false, message: "Choose a valid post audience." }, 400);
+  if (mediaId) {
+    const media = await env.DB.prepare("SELECT id FROM community_media WHERE id = ? AND owner_user_id = ?").bind(mediaId, user.id).first();
+    if (!media) return json({ success: false, message: "That attachment is not available to your account." }, 403);
+  }
 
   try {
     if (!await checkRateLimit(request, env, "community-post-create", 5)) return json({ success: false, message: "Too many posts. Please wait and try again." }, 429);
@@ -1916,7 +1921,7 @@ async function communityPosts(request, env, url) {
     const created = await env.DB.prepare(`
       INSERT INTO community_posts (user_id, author_name, author_username, body, audience, status, created_at, updated_at, media_id)
       VALUES (?, ?, ?, ?, ?, 'visible', ?, ?, ?)
-    `).bind(user.id, authorName, user.username, message, audience, now, now, mediaId).run();
+    `).bind(user.id, authorName, user.username, message || "Shared a photo or video", audience, now, now, mediaId).run();
     const newPostId = created.meta?.last_row_id;
     if (!newPostId) throw new Error("post_id_missing");
     if (recipientIds.length) {
