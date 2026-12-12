@@ -1942,8 +1942,8 @@ async function privateListConversations(env, user) {
   try {
     const result = await env.DB.prepare(`
       SELECT c.id, c.kind, c.name, c.created_at,
-        (SELECT m.body FROM private_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message,
-        (SELECT m.created_at FROM private_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message_at,
+        (SELECT m.body FROM private_messages m WHERE m.conversation_id = c.id AND m.deleted_for_everyone_at IS NULL AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) ORDER BY m.id DESC LIMIT 1) AS last_message,
+        (SELECT m.created_at FROM private_messages m WHERE m.conversation_id = c.id AND m.deleted_for_everyone_at IS NULL AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) ORDER BY m.id DESC LIMIT 1) AS last_message_at,
         (SELECT u.username FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_username,
         (SELECT COALESCE(u.display_name, u.username) FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_name,
         (SELECT COUNT(*) FROM private_conversation_members pm WHERE pm.conversation_id = c.id) AS member_count
@@ -1951,7 +1951,7 @@ async function privateListConversations(env, user) {
       JOIN private_conversation_members mine ON mine.conversation_id = c.id
       WHERE mine.user_id = ?
       ORDER BY COALESCE(last_message_at, c.created_at) DESC LIMIT 100
-    `).bind(user.id, user.id, user.id).all();
+    `).bind(user.id, user.id, user.id, user.id, user.id).all();
     return json({ success: true, conversations: result.results || [] });
   } catch {
     return json({ success: false, message: "Your private chats could not be loaded." }, 500);
@@ -1971,8 +1971,10 @@ async function privateChatMessages(request, env, user, id) {
           CASE WHEN m.sender_user_id = ? THEN 1 ELSE 0 END AS is_mine
         FROM private_messages m JOIN users u ON u.id = m.sender_user_id
         WHERE m.conversation_id = ? AND (? = 0 OR m.id < ?)
+          AND m.deleted_for_everyone_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?)
         ORDER BY m.id DESC LIMIT 50
-      `).bind(user.id, id, before, before).all();
+      `).bind(user.id, id, before, before, user.id).all();
       await env.DB.prepare("UPDATE private_conversation_members SET last_read_at = ? WHERE conversation_id = ? AND user_id = ?").bind(Math.floor(Date.now() / 1000), id, user.id).run();
       return json({ success: true, messages: (result.results || []).reverse() });
     } catch {
@@ -1992,6 +1994,26 @@ async function privateChatMessages(request, env, user, id) {
   }
 }
 
+async function privateDeleteMessage(request, env, user, conversationId, messageId) {
+  if (!Number.isSafeInteger(conversationId) || conversationId < 1 || !Number.isSafeInteger(messageId) || messageId < 1) return json({ success: false, message: "Invalid private message." }, 400);
+  const member = await env.DB.prepare("SELECT 1 AS allowed FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1").bind(conversationId, user.id).first();
+  if (!member) return json({ success: false, message: "This private conversation is not available to your account." }, 404);
+  const message = await env.DB.prepare("SELECT id, sender_user_id, created_at, deleted_for_everyone_at FROM private_messages WHERE id = ? AND conversation_id = ? LIMIT 1").bind(messageId, conversationId).first();
+  if (!message) return json({ success: false, message: "This message is no longer available." }, 404);
+  const body = await readBody(request), mode = String(body?.mode || ""), now = Math.floor(Date.now() / 1000);
+  if (mode === "me") {
+    await env.DB.prepare("INSERT OR IGNORE INTO private_message_hidden (message_id, user_id, hidden_at) VALUES (?, ?, ?)").bind(messageId, user.id, now).run();
+    return json({ success: true, mode: "me", message: "Message deleted from your chat." });
+  }
+  if (mode === "everyone") {
+    if (message.sender_user_id !== user.id) return json({ success: false, message: "You can only delete your own messages for everyone." }, 403);
+    if (message.deleted_for_everyone_at) return json({ success: true, mode: "everyone", message: "This message has already been deleted for everyone." });
+    if (now - Number(message.created_at) > 900) return json({ success: false, message: "Delete for everyone is available for 15 minutes after sending." }, 400);
+    await env.DB.prepare("UPDATE private_messages SET deleted_for_everyone_at = ?, deleted_for_everyone_by = ? WHERE id = ? AND conversation_id = ? AND sender_user_id = ? AND deleted_for_everyone_at IS NULL").bind(now, user.id, messageId, conversationId, user.id).run();
+    return json({ success: true, mode: "everyone", message: "Message deleted for everyone." });
+  }
+  return json({ success: false, message: "Choose Delete for me or Delete for everyone." }, 400);
+}
 async function privateCreateInvite(request, env, user, id) {
   if (!(await checkRateLimit(request, env, "private-group-invite:" + user.id, 10))) return json({ success: false, message: "Please wait before creating another invitation." }, 429);
   const member = await env.DB.prepare("SELECT role FROM private_conversation_members WHERE conversation_id = ? AND user_id = ? LIMIT 1").bind(id, user.id).first();
@@ -2142,6 +2164,12 @@ export default {
       const auth = await requirePrivateMember(request, env);
       if (auth.response) return auth.response;
       return privateJoinGroup(request, env, auth.user);
+    }
+    const privateDeleteMatch = path.match(/^\/api\/private\/chats\/(\d+)\/messages\/(\d+)$/);
+    if (privateDeleteMatch && request.method === "DELETE") {
+      const auth = await requirePrivateMember(request, env);
+      if (auth.response) return auth.response;
+      return privateDeleteMessage(request, env, auth.user, Number(privateDeleteMatch[1]), Number(privateDeleteMatch[2]));
     }
     const privateMessagesMatch = path.match(/^\/api\/private\/chats\/(\d+)\/messages$/);
     if (privateMessagesMatch && ["GET", "POST"].includes(request.method)) {
