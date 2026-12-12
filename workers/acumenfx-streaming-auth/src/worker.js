@@ -1703,6 +1703,138 @@ async function communityComments(request, env, url) {
   }
 }
 
+async function communityPosts(request, env, url) {
+  if (request.method === "GET") {
+    const postId = Number(url.searchParams.get("post_id") || 0);
+    if (postId) {
+      if (!Number.isSafeInteger(postId) || postId < 1) {
+        return json({ success: false, message: "Invalid post." }, 400);
+      }
+      try {
+        const result = await env.DB.prepare(`
+          SELECT c.id, c.post_id, c.author_name, c.body, c.created_at,
+                 u.username, u.profile_picture
+          FROM community_post_comments c
+          LEFT JOIN users u ON u.id = c.user_id
+          WHERE c.post_id = ? AND c.status = 'visible'
+          ORDER BY c.id ASC LIMIT 100
+        `).bind(postId).all();
+        return json({ success: true, comments: result.results || [] });
+      } catch {
+        return json({ success: false, message: "Comments could not be loaded." }, 500);
+      }
+    }
+
+    try {
+      const result = await env.DB.prepare(`
+        SELECT p.id, p.author_name, p.author_username, p.body, p.created_at,
+               u.profile_picture,
+               (SELECT COUNT(*) FROM community_post_comments c
+                WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
+        FROM community_posts p
+        LEFT JOIN users u ON u.id = p.user_id
+        WHERE p.status = 'visible'
+        ORDER BY p.id DESC LIMIT 50
+      `).all();
+      return json({ success: true, posts: result.results || [] });
+    } catch {
+      return json({ success: false, message: "The community feed could not be loaded." }, 500);
+    }
+  }
+
+  const body = await readBody(request);
+  const postId = Number(body?.post_id || 0);
+  const tokenHeader = request.headers.get("Authorization");
+  let user = null;
+  if (tokenHeader) {
+    user = await getSessionUser(request, env);
+    if (!user) return json({ success: false, message: "Please sign in again." }, 401);
+  }
+
+  if (postId) {
+    const message = String(body?.body || "").trim();
+    if (!Number.isSafeInteger(postId) || postId < 1) {
+      return json({ success: false, message: "Invalid post." }, 400);
+    }
+    if (!message || message.length > 1000) {
+      return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+    }
+    try {
+      if (!await checkRateLimit(request, env, "community-post-comment", 10)) {
+        return json({ success: false, message: "Too many comments. Please wait and try again." }, 429);
+      }
+      const post = await env.DB.prepare(
+        "SELECT id FROM community_posts WHERE id = ? AND status = 'visible'"
+      ).bind(postId).first();
+      if (!post) return json({ success: false, message: "This post is no longer available." }, 404);
+      const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+      const ipHash = await sha256(ip);
+      const authorName = user
+        ? String(user.display_name || user.username).slice(0, 40)
+        : String(body?.guest_name || "Guest").trim().slice(0, 24) || "Guest";
+      await env.DB.prepare(`
+        INSERT INTO community_post_comments
+          (post_id, user_id, author_name, body, ip_hash, status, created_at)
+        VALUES (?, ?, ?, ?, ?, 'visible', ?)
+      `).bind(postId, user?.id || null, authorName, message, ipHash, Math.floor(Date.now() / 1000)).run();
+      return json({ success: true, message: "Your comment has been posted." });
+    } catch {
+      return json({ success: false, message: "Your comment could not be posted." }, 500);
+    }
+  }
+
+  if (!user) {
+    return json({ success: false, message: "Sign in with a verified account to publish a post." }, 401);
+  }
+  const message = String(body?.body || "").trim();
+  if (!message || message.length > 2000) {
+    return json({ success: false, message: "Write a post of up to 2,000 characters." }, 400);
+  }
+  try {
+    if (!await checkRateLimit(request, env, "community-post-create", 5)) {
+      return json({ success: false, message: "Too many posts. Please wait and try again." }, 429);
+    }
+    const authorName = String(user.display_name || user.username).slice(0, 40);
+    await env.DB.prepare(`
+      INSERT INTO community_posts
+        (user_id, author_name, author_username, body, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, 'visible', ?, ?)
+    `).bind(user.id, authorName, user.username, message,
+      Math.floor(Date.now() / 1000), Math.floor(Date.now() / 1000)).run();
+    return json({ success: true, message: "Your post has been published." });
+  } catch {
+    return json({ success: false, message: "Your post could not be published." }, 500);
+  }
+}
+
+async function reportCommunityPost(request, env) {
+  const body = await readBody(request);
+  const postId = Number(body?.post_id);
+  const reason = String(body?.reason || "Other").trim().slice(0, 80);
+  if (!Number.isSafeInteger(postId) || postId < 1) {
+    return json({ success: false, message: "Invalid post." }, 400);
+  }
+  try {
+    if (!await checkRateLimit(request, env, "community-post-report", 5)) {
+      return json({ success: false, message: "Too many reports. Please try again later." }, 429);
+    }
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const reporterHash = await sha256(ip);
+    const post = await env.DB.prepare(
+      "SELECT id FROM community_posts WHERE id = ? AND status = 'visible'"
+    ).bind(postId).first();
+    if (!post) return json({ success: false, message: "Post not found." }, 404);
+    await env.DB.prepare(`
+      INSERT OR IGNORE INTO community_post_reports
+        (post_id, reporter_hash, reason, created_at)
+      VALUES (?, ?, ?, ?)
+    `).bind(postId, reporterHash, reason, Math.floor(Date.now() / 1000)).run();
+    return json({ success: true, message: "Thank you. Your report has been recorded." });
+  } catch {
+    return json({ success: false, message: "The report could not be submitted." }, 500);
+  }
+}
+
 async function reportCommunityComment(request, env) {
   const body = await readBody(request);
   const commentId = Number(body?.comment_id);
@@ -1829,6 +1961,14 @@ export default {
 
     if (path === "/api/me/password" && request.method === "POST") {
       return updatePassword(request, env);
+    }
+
+    if (path === "/api/community/posts" && ["GET", "POST"].includes(request.method)) {
+      return communityPosts(request, env, url);
+    }
+
+    if (path === "/api/community/posts/report" && request.method === "POST") {
+      return reportCommunityPost(request, env);
     }
 
     if (path === "/api/community/comments" && ["GET", "POST"].includes(request.method)) {

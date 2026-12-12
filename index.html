@@ -285,7 +285,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 }
 
 .bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:2px;
+  grid-template-columns:repeat(7,minmax(0,1fr));align-items:stretch;gap:2px;
   padding:7px 7px calc(7px + env(safe-area-inset-bottom));
   background:rgba(7,10,10,.98);border-top:1px solid var(--line);backdrop-filter:blur(14px)}
 .bottom button{border:0;background:transparent;color:var(--muted);font-size:10px;
@@ -636,6 +636,32 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .football-match-score { min-width: 48px; padding: 6px 5px; font-size: 13px; }
   .football-team { font-size: 10px; }
 }
+
+/* AcumenFx public community feed */
+.community-wrap{width:min(820px,100%);margin:0 auto;padding:24px 14px 110px}
+.community-page-head h1{font-size:25px;margin:0 0 7px}
+.community-page-head p,.community-compose p{color:var(--muted);font-size:12px;line-height:1.6}
+.community-compose,.community-post{border:1px solid var(--line2);border-radius:13px;background:var(--panel);padding:14px;margin:14px 0}
+.community-compose h2{font-size:15px;margin:0 0 6px}
+.community-compose textarea,.community-post-comment-form textarea{width:100%;min-height:92px;resize:vertical;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);padding:11px;font:inherit;font-size:12px;line-height:1.5}
+.community-compose button[type=submit],.community-post-comment-form button{margin-top:9px;border:0;border-radius:8px;background:var(--accent);color:#17110e;padding:10px 14px;font-weight:800;font-size:12px}
+.community-feed-list{display:grid;gap:12px}
+.community-post-head{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.community-post-avatar{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:#26362e;color:var(--accent);font-weight:800;overflow:hidden}
+.community-post-avatar img{width:100%;height:100%;object-fit:cover}
+.community-post-author{font-size:12px;font-weight:800}
+.community-post-date{font-size:10px;color:var(--muted);margin-top:3px}
+.community-post-body{font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 12px}
+.community-post-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.community-post-actions button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:7px;padding:7px 10px;font-size:11px}
+.community-post-comments{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.community-post-comment{padding:8px 0;border-bottom:1px solid var(--line)}
+.community-post-comment strong{font-size:11px}
+.community-post-comment p{font-size:12px;line-height:1.5;margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.community-post-comment-form{display:grid;gap:7px;margin-top:10px}
+.community-post-comment-form input{min-height:38px;border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--ink);padding:8px 10px;font:inherit;font-size:12px}
+.community-post-comment-form textarea{min-height:66px}
+.community-empty{padding:24px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:12px;font-size:12px}
 
 /* AcumenFx Account Pages */
 
@@ -1294,6 +1320,27 @@ body.player-fullscreen-active {
 
 </section>
 
+<!-- AcumenFx Community Feed -->
+<section id="community-page" hidden>
+  <div class="community-wrap">
+    <header class="community-page-head">
+      <h1>Community</h1>
+      <p>Share your thoughts, meet other members and join the conversation.</p>
+    </header>
+    <section class="community-compose" aria-label="Create a community post">
+      <h2>Share something with the community</h2>
+      <p id="community-compose-note">Sign in with your verified account to publish a post.</p>
+      <form id="community-post-form" hidden>
+        <textarea name="body" maxlength="2000" placeholder="What would you like to share?" required></textarea>
+        <button type="submit">Publish post</button>
+      </form>
+      <button id="community-signin" class="btn btn-ghost" type="button" data-nav="signin">Sign in to publish</button>
+    </section>
+    <p id="community-feed-status" class="note" role="status" aria-live="polite">Loading community posts…</p>
+    <div id="community-feed-list" class="community-feed-list"></div>
+  </div>
+</section>
+
 <!-- Football Matches page -->
 <section id="football-page" hidden>
   <div class="wrap">
@@ -1801,6 +1848,7 @@ body.player-fullscreen-active {
   <button data-nav="tv" type="button"><span class="nav-icon">▤</span><span>TV Shows</span></button>
   <button data-nav="mylist" type="button"><span class="nav-icon">♡</span><span>My List</span></button>
   <button data-nav="football" type="button"><span class="nav-icon">⚽</span><span>Football</span></button>
+  <button data-nav="community" type="button"><span class="nav-icon">◎</span><span>Community</span></button>
   <button id="nav-more-button" type="button" aria-expanded="false" aria-controls="nav-more-menu"><span class="nav-icon">•••</span><span>More</span></button>
 </nav>
 
@@ -5054,6 +5102,144 @@ restoreAccountSession();
   }
   window.loadCommunityComments = loadCommunityComments;
 })();
+</script>
+
+<script>
+function openCommunityPage() {
+  const main = document.querySelector("main");
+  const page = document.getElementById("community-page");
+  if (!main || !page) return;
+  stopPlayer();
+  closeFootballPlayer();
+  Array.from(main.children).forEach(section => { section.hidden = section !== page; });
+  page.hidden = false;
+  activateNav("community");
+  loadCommunityFeed();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function communityNode(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value !== undefined) node.textContent = value;
+  return node;
+}
+
+async function loadCommunityFeed() {
+  const status = document.getElementById("community-feed-status");
+  const list = document.getElementById("community-feed-list");
+  const postForm = document.getElementById("community-post-form");
+  const signIn = document.getElementById("community-signin");
+  const note = document.getElementById("community-compose-note");
+  const token = localStorage.getItem("acumenfx_session");
+  postForm.hidden = !token;
+  signIn.hidden = Boolean(token);
+  note.textContent = token
+    ? "Posts are public and can be seen by everyone."
+    : "You can read and comment as a guest. A verified account is required to publish posts.";
+  status.textContent = "Loading community posts…";
+  list.replaceChildren();
+  try {
+    const result = await accountRequest("/api/community/posts");
+    if (!result.posts.length) {
+      status.textContent = "";
+      list.append(communityNode("div","community-empty","There are no posts yet. Be the first to start a conversation."));
+      return;
+    }
+    status.textContent = "The latest community posts";
+    result.posts.forEach(post => {
+      const card = communityNode("article","community-post");
+      const head = communityNode("div","community-post-head");
+      const avatar = communityNode("div","community-post-avatar");
+      if (post.profile_picture) {
+        const image = document.createElement("img");
+        image.src = post.profile_picture;
+        image.alt = "";
+        image.referrerPolicy = "no-referrer";
+        avatar.append(image);
+      } else avatar.textContent = String(post.author_name || "A").slice(0,1).toUpperCase();
+      const author = communityNode("div","");
+      author.append(communityNode("div","community-post-author",post.author_name || "Member"));
+      if (post.author_username) author.append(communityNode("div","community-post-date","@"+post.author_username));
+      author.append(communityNode("div","community-post-date",new Date(post.created_at*1000).toLocaleString()));
+      head.append(avatar,author);
+      card.append(head,communityNode("p","community-post-body",post.body));
+      const actions=communityNode("div","community-post-actions");
+      const commentsButton=communityNode("button","","Comments ("+Number(post.comments_count||0)+")");
+      commentsButton.type="button";
+      const reportButton=communityNode("button","","Report");
+      reportButton.type="button";
+      actions.append(commentsButton,reportButton);
+      card.append(actions);
+      const commentsArea=communityNode("section","community-post-comments");
+      commentsArea.hidden=true;
+      const commentsStatus=communityNode("p","community-post-date","");
+      const commentsList=communityNode("div","");
+      const commentForm=communityNode("form","community-post-comment-form");
+      const guestName=communityNode("input","");
+      guestName.name="guest_name";guestName.maxLength=24;guestName.placeholder="Your name (optional)";
+      guestName.hidden=Boolean(token);
+      const message=communityNode("textarea","");
+      message.name="body";message.maxLength=1000;message.required=true;message.placeholder="Write a comment…";
+      const submit=communityNode("button","","Post comment");submit.type="submit";
+      commentForm.append(guestName,message,submit);
+      commentsArea.append(commentsStatus,commentsList,commentForm);
+      card.append(commentsArea);
+      let commentsLoaded=false;
+      commentsButton.addEventListener("click",async()=>{
+        commentsArea.hidden=!commentsArea.hidden;
+        if(commentsArea.hidden||commentsLoaded)return;
+        commentsStatus.textContent="Loading comments…";
+        try{
+          const data=await accountRequest("/api/community/posts?post_id="+encodeURIComponent(post.id));
+          commentsList.replaceChildren();
+          if(!data.comments.length)commentsStatus.textContent="No comments yet. Start the conversation.";
+          else{
+            commentsStatus.textContent="";
+            data.comments.forEach(comment=>{
+              const row=communityNode("div","community-post-comment");
+              row.append(communityNode("strong","",comment.author_name||"Guest"));
+              row.append(communityNode("p","",comment.body));
+              commentsList.append(row);
+            });
+          }
+          commentsLoaded=true;
+        }catch(error){commentsStatus.textContent=error.message;}
+      });
+      commentForm.addEventListener("submit",async event=>{
+        event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
+        try{
+          const data={post_id:post.id,body:message.value,guest_name:guestName.value};
+          const response=await accountRequest("/api/community/posts",data,localStorage.getItem("acumenfx_session"));
+          message.value="";guestName.value="";
+          commentsLoaded=false;commentsButton.click();commentsButton.click();
+          commentsStatus.textContent=response.message;
+        }catch(error){commentsStatus.textContent=error.message;}
+        finally{submit.disabled=false;submit.textContent="Post comment";}
+      });
+      reportButton.addEventListener("click",async()=>{
+        if(!confirm("Report this post to the AcumenFx team?"))return;
+        try{const r=await accountRequest("/api/community/posts/report",{post_id:post.id,reason:"Other"},token);reportButton.textContent="Reported";reportButton.disabled=true;}
+        catch(error){status.textContent=error.message;}
+      });
+      list.append(card);
+    });
+  } catch(error) {
+    status.textContent=error.message||"The community feed could not be loaded.";
+  }
+}
+
+document.getElementById("community-post-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('[type="submit"]');
+  const status=document.getElementById("community-feed-status");
+  button.disabled=true;button.textContent="Publishing…";
+  try{
+    const result=await accountRequest("/api/community/posts",{body:form.elements.body.value},localStorage.getItem("acumenfx_session"));
+    form.reset();status.textContent=result.message;await loadCommunityFeed();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;button.textContent="Publish post";}
+});
 </script>
 
 </body>
