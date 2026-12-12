@@ -2469,7 +2469,7 @@ async function openDetail(id, type = "movie") {
 
     currentDetail = normalizeItem(details, mediaType);
     const title = itemName(details);
-    loadCommunityComments("detail-comments", mediaType, String(mediaId), title);
+    window.loadCommunityComments("detail-comments", mediaType, String(mediaId), title);
     $("#d-title").textContent = title;
     $("#d-tagline").textContent = details.tagline ? `"${details.tagline}"` : "";
     $("#d-year").textContent = yearOf(details);
@@ -3760,7 +3760,7 @@ async function openFootballMatch(match, server, sourceIndex = 0) {
   document.getElementById("football-match-venue").textContent =
     match.venue || "Venue unavailable";
   const footballDiscussionId = `${String(match.tag || "Football match")}|${String(match.kickoff || "")}`.slice(0, 160);
-  loadCommunityComments("football-comments", "football", footballDiscussionId, match.tag || "Football match");
+  window.loadCommunityComments("football-comments", "football", footballDiscussionId, match.tag || "Football match");
 
   watchLinks.innerHTML = footballServerChoices(match, matchIndex);
   fixtures.hidden = true;
