@@ -1965,11 +1965,12 @@ async function privateChatMessages(request, env, user, id) {
       const before = Number(new URL(request.url).searchParams.get("before") || 0);
       const result = await env.DB.prepare(`
         SELECT m.id, m.conversation_id, m.sender_user_id, m.body, m.created_at,
-          u.username, COALESCE(u.display_name, u.username) AS sender_name
+          u.username, COALESCE(u.display_name, u.username) AS sender_name,
+          CASE WHEN m.sender_user_id = ? THEN 1 ELSE 0 END AS is_mine
         FROM private_messages m JOIN users u ON u.id = m.sender_user_id
         WHERE m.conversation_id = ? AND (? = 0 OR m.id < ?)
         ORDER BY m.id DESC LIMIT 50
-      `).bind(id, before, before).all();
+      `).bind(user.id, id, before, before).all();
       await env.DB.prepare("UPDATE private_conversation_members SET last_read_at = ? WHERE conversation_id = ? AND user_id = ?").bind(Math.floor(Date.now() / 1000), id, user.id).run();
       return json({ success: true, messages: (result.results || []).reverse() });
     } catch {
