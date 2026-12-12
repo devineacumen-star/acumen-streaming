@@ -672,7 +672,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .community-post-comment-form input{min-height:38px;border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--ink);padding:8px 10px;font:inherit;font-size:12px}
 .community-post-comment-form textarea{min-height:66px}
 .community-empty{padding:24px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line2);border-radius:12px;font-size:12px}
-.community-compose select,.community-compose input,.community-compose textarea,.community-member-search input,.profile-bio-form textarea{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);font:inherit;font-size:13px}
+.community-compose select,.community-compose input,.community-compose textarea,.community-member-search input,.profile-bio-form textarea,.profile-bio-form input,.profile-bio-form select{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--ink);font:inherit;font-size:13px}
 .community-compose label,.profile-bio-form label{display:block;margin:10px 0 6px;color:var(--muted);font-size:12px;font-weight:600}
 .community-member-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:14px}
 .community-member-search #community-member-search-results{grid-column:1/-1}
@@ -1401,10 +1401,12 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
         <input name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" aria-label="Attach a photo or video">
         <label for="community-post-audience">Who can see this post?</label>
         <select id="community-post-audience" name="audience">
-          <option value="public">Public</option>
+          <option value="verified" selected>Verified members (default)</option>
+          <option value="public">Everyone</option>
           <option value="friends">Friends</option>
           <option value="friends_of_friends">Friends of Friends</option>
           <option value="custom">Selected Members</option>
+          <option value="private">Only me</option>
         </select>
         <input id="community-post-audience-members" name="audience_usernames" maxlength="1200" placeholder="Selected usernames, separated by commas" hidden>
         <button type="submit">Publish post</button>
@@ -1569,6 +1571,21 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
       type="text" autocomplete="username"
       placeholder="Choose a username" required>
 
+    <label for="signup-nationality">Nationality (optional)</label>
+    <input id="signup-nationality" name="nationality" type="text" maxlength="80" autocomplete="country-name" placeholder="Your nationality">
+
+    <label for="signup-gender">Gender (optional)</label>
+    <select id="signup-gender" name="gender">
+      <option value="">Prefer not to say</option>
+      <option value="Woman">Woman</option>
+      <option value="Man">Man</option>
+      <option value="Non-binary">Non-binary</option>
+      <option value="Self-describe">Self-describe</option>
+    </select>
+
+    <label for="signup-date-of-birth">Date of birth (optional)</label>
+    <input id="signup-date-of-birth" name="date_of_birth" type="date" autocomplete="bday">
+
     <label for="signup-email">Email Address</label>
     <input id="signup-email" name="email"
       type="email" autocomplete="email"
@@ -1674,9 +1691,23 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
     </div>
 
     <form id="profile-bio-form" class="profile-bio-form">
+      <h3>Personal information</h3>
       <label for="profile-bio">About me</label>
       <textarea id="profile-bio" maxlength="300" rows="3" placeholder="Tell other members a little about yourself."></textarea>
-      <button class="btn btn-ghost" type="submit">Save Biography</button>
+      <label for="profile-nationality">Nationality</label><input id="profile-nationality" maxlength="80" placeholder="Nationality">
+      <label for="profile-gender">Gender</label><select id="profile-gender"><option value="">Prefer not to say</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Self-describe</option></select>
+      <label for="profile-date-of-birth">Date of birth (never displayed directly)</label><input id="profile-date-of-birth" type="date">
+      <label for="profile-residence">City or country of residence</label><input id="profile-residence" maxlength="120" placeholder="Where you live">
+      <label for="profile-languages">Languages</label><input id="profile-languages" maxlength="120" placeholder="Languages you speak">
+      <label for="profile-interests">Interests</label><input id="profile-interests" maxlength="120" placeholder="Your interests">
+      <label for="profile-occupation">Occupation</label><input id="profile-occupation" maxlength="120" placeholder="Your occupation">
+
+      <h3>Who can see each part of your profile?</h3>
+      <p class="note">Choose a separate audience for each item. Age is calculated from your date of birth; your full birth date is never shown.</p>
+      <div id="profile-privacy-controls"></div>
+      <label for="profile-selected-members">Selected members (usernames, separated by commas)</label>
+      <input id="profile-selected-members" maxlength="1200" placeholder="username1, username2">
+      <button class="btn btn-ghost" type="submit">Save Profile and Privacy</button>
       <p id="profile-bio-status" class="note" role="status"></p>
     </form>
 
@@ -4224,7 +4255,10 @@ document.getElementById("signup-form")?.addEventListener("submit", async event =
     const result = await accountRequest("/api/register", {
       username: form.elements.username.value,
       email: form.elements.email.value,
-      password: form.elements.password.value
+      password: form.elements.password.value,
+      nationality: form.elements.nationality.value,
+      gender: form.elements.gender.value,
+      date_of_birth: form.elements.date_of_birth.value
     });
 
     document.getElementById("verify-email").value =
@@ -4450,8 +4484,29 @@ function renderAccountProfile(user) {
   renderProfileAvatar(displayName, user.username, user.profile_picture);
   document.getElementById("profile-display-name").value =
     user.display_name || "";
-  const bioField = document.getElementById("profile-bio");
-  if (bioField) bioField.value = user.bio || "";
+  const profileValues = {
+    bio: user.bio, nationality: user.nationality, gender: user.gender,
+    date_of_birth: user.date_of_birth, residence: user.residence,
+    languages: user.languages, interests: user.interests, occupation: user.occupation
+  };
+  Object.entries(profileValues).forEach(([key, value]) => {
+    const field = document.getElementById("profile-" + key.replaceAll("_", "-"));
+    if (field) field.value = value || "";
+  });
+  const privacyHost = document.getElementById("profile-privacy-controls");
+  if (privacyHost) {
+    const fields = ["display_name","profile_picture","bio","nationality","gender","age","residence","languages","interests","occupation"];
+    const labels = {display_name:"Display name",profile_picture:"Profile picture",bio:"Biography",nationality:"Nationality",gender:"Gender",age:"Age",residence:"Residence",languages:"Languages",interests:"Interests",occupation:"Occupation"};
+    const rules = user.profile_visibility || {};
+    privacyHost.replaceChildren();
+    fields.forEach(key => {
+      const label = document.createElement("label"); label.textContent = labels[key];
+      const select = document.createElement("select"); select.id = "profile-visibility-" + key;
+      [["everyone","Everyone"],["verified","Verified members"],["friends","Friends"],["friends_of_friends","Friends of friends"],["custom","Selected members"],["private","Only me"]].forEach(([value,title]) => { const option=document.createElement("option");option.value=value;option.textContent=title;select.append(option); });
+      select.value = rules[key] || (["display_name","profile_picture","bio"].includes(key) ? "verified" : "private");
+      privacyHost.append(label,select);
+    });
+  }
 }
 
 function clearAccountLibrary() {
@@ -5637,9 +5692,26 @@ document.getElementById("community-member-back")?.addEventListener("click",()=>{
 document.getElementById("profile-bio-form")?.addEventListener("submit",async event=>{
   event.preventDefault();
   const form=event.currentTarget,button=form.querySelector('[type="submit"]'),status=document.getElementById("profile-bio-status");
+  const token=localStorage.getItem("acumenfx_session");
+  const keys=["display_name","profile_picture","bio","nationality","gender","age","residence","languages","interests","occupation"];
+  const profile_visibility={};keys.forEach(key=>{profile_visibility[key]=document.getElementById("profile-visibility-"+key)?.value||"private";});
+  const selectedNames=document.getElementById("profile-selected-members").value.split(",").map(v=>v.trim().replace(/^@/,"")).filter(Boolean);
+  const visibility_members={};keys.forEach(key=>{if(profile_visibility[key]==="custom")visibility_members[key]=selectedNames;});
   button.disabled=true;status.textContent="Saving…";
-  try{const result=await accountRequest("/api/me/bio",{bio:document.getElementById("profile-bio").value},localStorage.getItem("acumenfx_session"));status.textContent=result.message;}
-  catch(error){status.textContent=error.message;}
+  try{
+    const result=await accountRequest("/api/me/profile",{
+      bio:document.getElementById("profile-bio").value,
+      nationality:document.getElementById("profile-nationality").value,
+      gender:document.getElementById("profile-gender").value,
+      date_of_birth:document.getElementById("profile-date-of-birth").value,
+      residence:document.getElementById("profile-residence").value,
+      languages:document.getElementById("profile-languages").value,
+      interests:document.getElementById("profile-interests").value,
+      occupation:document.getElementById("profile-occupation").value,
+      profile_visibility,visibility_members
+    },token);
+    renderAccountProfile(result.user);status.textContent=result.message;
+  }catch(error){status.textContent=error.message;}
   finally{button.disabled=false;}
 });
 
