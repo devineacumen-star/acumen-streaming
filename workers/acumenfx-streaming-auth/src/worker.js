@@ -1625,11 +1625,24 @@ async function resetPassword(request, env) {
 
 
 async function communityComments(request, env, url) {
-  const type = String(url.searchParams.get("type") || "");
+  const type = String(url.searchParams.get("type") || "").trim().toLowerCase();
   const targetId = String(url.searchParams.get("target_id") || "").trim();
   if (!["movie", "tv", "football"].includes(type) ||
       !targetId || targetId.length > 160) {
-    return json({ success: false, message: "Invalid discussion." }, 400);
+    const reason = !["movie", "tv", "football"].includes(type)
+      ? "content type was missing or unsupported"
+      : !targetId
+        ? "target ID was missing"
+        : "target ID was too long";
+    console.warn("community comments: invalid discussion request", {
+      type,
+      targetIdPresent: Boolean(targetId),
+      targetIdLength: targetId.length
+    });
+    return json({
+      success: false,
+      message: "Discussion request rejected: " + reason + ". Please refresh the page and try again."
+    }, 400);
   }
 
   if (request.method === "GET") {
