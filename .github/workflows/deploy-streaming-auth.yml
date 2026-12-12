@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - "workers/acumenfx-streaming-auth/src/worker.js"
+      - "workers/acumenfx-streaming-auth/wrangler.jsonc"
+      - "workers/acumenfx-streaming-auth/migrations/**"
       - ".github/workflows/deploy-streaming-auth.yml"
 
 permissions:
