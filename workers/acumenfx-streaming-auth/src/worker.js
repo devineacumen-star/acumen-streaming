@@ -1860,7 +1860,14 @@ async function communityPosts(request, env, url) {
     }
     const message = String(body?.body || "").trim();
     const parentId = body?.parent_comment_id ? Number(body.parent_comment_id) : null;
-    if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+    const mediaId = String(body?.media_id || "").trim() || null;
+    if (!message && !mediaId) return json({ success: false, message: "Write a comment or attach a photo/video." }, 400);
+    if (message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+    if (mediaId) {
+      if (!user) return json({ success: false, message: "Sign in with a verified account to attach media." }, 401);
+      const media = await env.DB.prepare("SELECT id FROM community_media WHERE id = ? AND owner_user_id = ?").bind(mediaId, user.id).first();
+      if (!media) return json({ success: false, message: "That attachment is not available to your account." }, 403);
+    }
     if (parentId !== null) {
       if (!Number.isSafeInteger(parentId) || parentId < 1) return json({ success: false, message: "Invalid reply target." }, 400);
       const parent = await env.DB.prepare("SELECT id FROM community_post_comments WHERE id = ? AND post_id = ? AND status = 'visible'").bind(parentId, postId).first();
@@ -1872,9 +1879,9 @@ async function communityPosts(request, env, url) {
       const ipHash = await sha256(ip);
       const authorName = user ? String(user.display_name || user.username).slice(0, 40) : String(body?.guest_name || "Guest").trim().slice(0, 24) || "Guest";
       await env.DB.prepare(`
-        INSERT INTO community_post_comments (post_id, parent_comment_id, user_id, author_name, body, ip_hash, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'visible', ?)
-      `).bind(postId, parentId, user?.id || null, authorName, message, ipHash, now).run();
+        INSERT INTO community_post_comments (post_id, parent_comment_id, user_id, author_name, body, ip_hash, status, created_at, media_id)
+        VALUES (?, ?, ?, ?, ?, ?, 'visible', ?, ?)
+      `).bind(postId, parentId, user?.id || null, authorName, message || "Shared a photo or video", ipHash, now, mediaId).run();
       return json({ success: true, message: parentId ? "Your reply has been posted." : "Your comment has been posted." });
     } catch {
       return json({ success: false, message: "Your comment could not be posted." }, 500);
@@ -1907,9 +1914,9 @@ async function communityPosts(request, env, url) {
     const now = Math.floor(Date.now() / 1000);
     const authorName = String(user.display_name || user.username).slice(0, 40);
     const created = await env.DB.prepare(`
-      INSERT INTO community_posts (user_id, author_name, author_username, body, audience, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 'visible', ?, ?)
-    `).bind(user.id, authorName, user.username, message, audience, now, now).run();
+      INSERT INTO community_posts (user_id, author_name, author_username, body, audience, status, created_at, updated_at, media_id)
+      VALUES (?, ?, ?, ?, ?, 'visible', ?, ?, ?)
+    `).bind(user.id, authorName, user.username, message, audience, now, now, mediaId).run();
     const newPostId = created.meta?.last_row_id;
     if (!newPostId) throw new Error("post_id_missing");
     if (recipientIds.length) {
