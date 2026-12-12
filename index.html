@@ -5302,21 +5302,24 @@ function buildCommunityCommentThread(comments, handlers) {
         });
         actions.append(report);
       }
-      if (comment.is_mine && Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
-        const edit = communityNode("button", "", "Edit"); edit.type = "button";
-        edit.addEventListener("click", async () => {
-          const value = window.prompt("Edit your comment:", comment.body || "");
-          if (value === null || !value.trim()) return;
-          try { await handlers.edit(comment, value.trim()); }
-          catch (error) { window.alert(error.message); }
-        });
+      if (comment.is_mine) {
+        if (Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
+          const edit = communityNode("button", "", "Edit"); edit.type = "button";
+          edit.addEventListener("click", async () => {
+            const value = window.prompt("Edit your comment:", comment.body || "");
+            if (value === null || !value.trim()) return;
+            try { await handlers.edit(comment, value.trim()); }
+            catch (error) { window.alert(error.message); }
+          });
+          actions.append(edit);
+        }
         const remove = communityNode("button", "", "Delete"); remove.type = "button";
         remove.addEventListener("click", async () => {
           if (!window.confirm("Delete this comment? Replies will remain in the conversation.")) return;
           try { await handlers.remove(comment); }
           catch (error) { window.alert(error.message); }
         });
-        actions.append(edit, remove);
+        actions.append(remove);
       }
       row.append(actions);
       fragment.append(row);
@@ -5373,11 +5376,25 @@ async function loadCommunityFeed() {
       const audienceNames={public:"Public",friends:"Friends",friends_of_friends:"Friends of Friends",custom:"Selected Members"};
       card.append(communityNode("div","community-post-date","Visible to: "+(audienceNames[post.audience]||"Public")));
       const actions=communityNode("div","community-post-actions");
-      const commentsButton=communityNode("button","","Comments ("+Number(post.comments_count||0)+")");
+      const commentsButton=communityNode("button","community-comments-toggle","💬  "+Number(post.comments_count||0)+" comments");
       commentsButton.type="button";
+      commentsButton.setAttribute("aria-expanded","false");
+      commentsButton.setAttribute("aria-label","Show comments for this post");
       const reportButton=communityNode("button","","Report");
       reportButton.type="button";
-      actions.append(commentsButton,reportButton);
+      actions.append(commentsButton);
+      if(post.is_mine){
+        const deletePost=communityNode("button","","Delete post");
+        deletePost.type="button";
+        deletePost.addEventListener("click",async()=>{
+          if(!window.confirm("Delete your post? This will remove it from the Community feed."))return;
+          deletePost.disabled=true;
+          try{const result=await accountRequest("/api/community/posts",{post_id:post.id,action:"delete_post"},localStorage.getItem("acumenfx_session"));status.textContent=result.message;await loadCommunityFeed();}
+          catch(error){status.textContent=error.message;deletePost.disabled=false;}
+        });
+        actions.append(deletePost);
+      }
+      actions.append(reportButton);
       card.append(actions);
       const commentsArea=communityNode("section","community-post-comments");
       commentsArea.hidden=true;
@@ -5419,12 +5436,13 @@ async function loadCommunityFeed() {
       }
       commentsButton.addEventListener("click",async()=>{
         commentsArea.hidden=!commentsArea.hidden;
+        commentsButton.setAttribute("aria-expanded",String(!commentsArea.hidden));
+        commentsButton.setAttribute("aria-label",commentsArea.hidden?"Show comments for this post":"Hide comments for this post");
         if(commentsArea.hidden)return;
         if(!commentsLoaded) await refreshPostComments();
       });
       commentForm.addEventListener("submit",async event=>{
         event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
-        commentsArea.hidden=false;
         commentsStatus.textContent="Posting your comment…";
         try{
           const uploaded=attachment.files[0]?await uploadCommunityMedia(attachment.files[0]):null;
@@ -5435,6 +5453,9 @@ async function loadCommunityFeed() {
           commentsLoaded=false;
           await refreshPostComments();
           commentsStatus.textContent=response.message || "Your comment has been posted.";
+          commentsArea.hidden=true;
+          commentsButton.setAttribute("aria-expanded","false");
+          commentsButton.setAttribute("aria-label","Show comments for this post");
         }catch(error){
           commentsStatus.textContent=error.message || "Your comment could not be posted.";
         }
@@ -5621,7 +5642,7 @@ async function deletePrivateMessage(messageId,mode){
 async function loadPrivateMessages(){
  if(!privateActiveConversation)return;const list=document.getElementById("private-message-list");list.replaceChildren();
  try{const r=await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",null,privateToken());if(!r.messages.length)list.append(privateNode("div","private-empty","This is the beginning of your private conversation."));
- privateMediaObjectUrls.forEach(url=>URL.revokeObjectURL(url));privateMediaObjectUrls=[];r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"));if(m.body&&m.body!=="Shared an attachment")b.append(privateNode("div","private-message-body",m.body));if(m.media_id){const mediaWrap=privateNode("div","");const loading=privateNode("div","private-status","Loading private attachment…");mediaWrap.append(loading);b.append(mediaWrap);(async()=>{try{const response=await fetch(AUTH_API+"/api/private/media/"+encodeURIComponent(m.media_id),{headers:{Authorization:"Bearer "+privateToken()}});if(!response.ok)throw new Error("Attachment unavailable");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);privateMediaObjectUrls.push(objectUrl);mediaWrap.replaceChildren();if(String(m.media_content_type||"").startsWith("image/")){const img=document.createElement("img");img.className="private-message-attachment";img.src=objectUrl;img.alt=m.media_original_name||"Shared image";mediaWrap.append(img);}else if(String(m.media_content_type||"").startsWith("video/")){const video=document.createElement("video");video.className="private-message-attachment";video.controls=true;video.playsInline=true;video.src=objectUrl;mediaWrap.append(video);}else{const link=privateNode("a","private-message-file-link",m.media_original_name||"Download attachment");link.href=objectUrl;link.download=m.media_original_name||"attachment";link.target="_blank";link.rel="noopener";mediaWrap.append(link);}}catch(error){loading.textContent="This attachment could not be loaded.";}})();}b.append(privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));const actions=privateNode("div","private-message-actions");const own=privateNode("button","private-message-delete","Delete for me");own.type="button";own.addEventListener("click",()=>deletePrivateMessage(m.id,"me"));actions.append(own);if(mine&&Math.floor(Date.now()/1000)-Number(m.created_at)<=900){const everyone=privateNode("button","private-message-delete","Delete for everyone");everyone.type="button";everyone.addEventListener("click",()=>deletePrivateMessage(m.id,"everyone"));actions.append(everyone);}b.append(actions);list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
+ privateMediaObjectUrls.forEach(url=>URL.revokeObjectURL(url));privateMediaObjectUrls=[];r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"));if(m.body&&m.body!=="Shared an attachment")b.append(privateNode("div","private-message-body",m.body));if(m.media_id){const mediaWrap=privateNode("div","");const loading=privateNode("div","private-status","Loading private attachment…");mediaWrap.append(loading);b.append(mediaWrap);(async()=>{try{const response=await fetch(AUTH_API+"/api/private/media/"+encodeURIComponent(m.media_id),{headers:{Authorization:"Bearer "+privateToken()}});if(!response.ok)throw new Error("Attachment unavailable");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);privateMediaObjectUrls.push(objectUrl);mediaWrap.replaceChildren();if(String(m.media_content_type||"").startsWith("image/")){const img=document.createElement("img");img.className="private-message-attachment";img.src=objectUrl;img.alt=m.media_original_name||"Shared image";mediaWrap.append(img);}else if(String(m.media_content_type||"").startsWith("video/")){const video=document.createElement("video");video.className="private-message-attachment";video.controls=true;video.playsInline=true;video.src=objectUrl;mediaWrap.append(video);}else{const link=privateNode("a","private-message-file-link",m.media_original_name||"Download attachment");link.href=objectUrl;link.download=m.media_original_name||"attachment";link.target="_blank";link.rel="noopener";mediaWrap.append(link);}}catch(error){loading.textContent="This attachment could not be loaded.";}})();}b.append(privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));const actions=privateNode("div","private-message-actions");const own=privateNode("button","private-message-delete","Delete for me");own.type="button";own.addEventListener("click",()=>deletePrivateMessage(m.id,"me"));actions.append(own);if(mine){const everyone=privateNode("button","private-message-delete","Delete for everyone");everyone.type="button";everyone.addEventListener("click",()=>deletePrivateMessage(m.id,"everyone"));actions.append(everyone);}b.append(actions);list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
  }catch(e){privateStatus("private-message-status",e.message);}
 }
 document.getElementById("private-member-search")?.addEventListener("input",async e=>{
