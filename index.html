@@ -1124,6 +1124,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 @media(max-width:430px){.bottom{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding-left:3px;padding-right:3px}.bottom button{font-size:8px;min-height:49px;padding:4px 1px;gap:3px}.bottom button .nav-icon{font-size:18px}.bottom button span{letter-spacing:-.02em}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+.private-message-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}.private-message-delete{border:1px solid #ffffff24;border-radius:999px;background:#ffffff09;color:var(--muted);font:inherit;font-size:10px;padding:5px 9px}.private-message-delete:hover{border-color:#ffb86b;color:#ffd09b}
 </style>
 </head>
 
@@ -5348,10 +5349,16 @@ async function openPrivateChat(id,kind,title){
  document.getElementById("private-chat-subtitle").textContent=privateActiveKind==="group"?"Private group. Only added members can access its messages.":"Private one-to-one conversation.";
  document.getElementById("private-invite-tools").hidden=privateActiveKind!=="group";document.getElementById("private-invite-result").replaceChildren();await loadPrivateMessages();document.getElementById("private-active-chat").scrollIntoView({behavior:"smooth",block:"start"});
 }
+async function deletePrivateMessage(messageId,mode){
+ const label=mode==="everyone"?"Delete this message for everyone? This cannot be undone.":"Delete this message from your chat only? The other members will still see it.";
+ if(!window.confirm(label))return;
+ try{const result=await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages/"+messageId,{mode},privateToken(),"DELETE");privateStatus("private-message-status",result.message||"Message deleted.");await loadPrivateMessages();await loadPrivateChats();}
+ catch(e){privateStatus("private-message-status",e.message);}
+}
 async function loadPrivateMessages(){
  if(!privateActiveConversation)return;const list=document.getElementById("private-message-list");list.replaceChildren();
  try{const r=await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",null,privateToken());if(!r.messages.length)list.append(privateNode("div","private-empty","This is the beginning of your private conversation."));
- r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"),privateNode("div","private-message-body",m.body),privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
+ r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"),privateNode("div","private-message-body",m.body),privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));const actions=privateNode("div","private-message-actions");const own=privateNode("button","private-message-delete","Delete");own.type="button";own.addEventListener("click",()=>deletePrivateMessage(m.id,"me"));actions.append(own);if(mine&&Math.floor(Date.now()/1000)-Number(m.created_at)<=900){const everyone=privateNode("button","private-message-delete","Delete for everyone");everyone.type="button";everyone.addEventListener("click",()=>deletePrivateMessage(m.id,"everyone"));actions.append(everyone);}b.append(actions);list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
  }catch(e){privateStatus("private-message-status",e.message);}
 }
 document.getElementById("private-member-search")?.addEventListener("input",async e=>{
