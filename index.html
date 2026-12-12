@@ -5215,6 +5215,70 @@ function communityNode(tag, className, value) {
   return node;
 }
 
+function buildCommunityCommentThread(comments, handlers) {
+  const fragment = document.createDocumentFragment();
+  const children = new Map();
+  (comments || []).forEach(comment => {
+    const parent = Number(comment.parent_id || comment.parent_comment_id || 0);
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(comment);
+  });
+  function render(parentId, depth) {
+    (children.get(parentId) || []).forEach(comment => {
+      const row = communityNode("article", "community-post-comment");
+      row.style.marginLeft = Math.min(depth, 5) * 14 + "px";
+      const author = communityNode("button", "community-post-author", comment.author_name || "Guest");
+      author.type = "button";
+      if (comment.username) author.addEventListener("click", () => openCommunityMember(comment.username));
+      else author.disabled = true;
+      row.append(author);
+      if (comment.username) row.append(communityNode("span", "community-post-date", " @" + comment.username));
+      row.append(communityNode("p", "", comment.body || ""));
+      if (comment.edited_at) row.append(communityNode("small", "community-post-date", "Edited"));
+      const actions = communityNode("div", "community-post-actions");
+      const reply = communityNode("button", "", "Reply");
+      reply.type = "button";
+      reply.addEventListener("click", () => {
+        const existing = row.querySelector(".community-inline-reply");
+        if (existing) { existing.remove(); return; }
+        const form = communityNode("form", "community-inline-reply");
+        const input = communityNode("textarea", "");
+        input.maxLength = 1000; input.required = true; input.placeholder = "Write your reply…";
+        const send = communityNode("button", "", "Send reply"); send.type = "submit";
+        form.append(input, send);
+        form.addEventListener("submit", async event => {
+          event.preventDefault(); send.disabled = true;
+          try { await handlers.reply(comment, input.value); form.remove(); }
+          catch (error) { window.alert(error.message); send.disabled = false; }
+        });
+        row.append(form);
+      });
+      actions.append(reply);
+      if (comment.is_mine && Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
+        const edit = communityNode("button", "", "Edit"); edit.type = "button";
+        edit.addEventListener("click", async () => {
+          const value = window.prompt("Edit your comment:", comment.body || "");
+          if (value === null || !value.trim()) return;
+          try { await handlers.edit(comment, value.trim()); }
+          catch (error) { window.alert(error.message); }
+        });
+        const remove = communityNode("button", "", "Delete"); remove.type = "button";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Delete this comment? Replies will remain in the conversation.")) return;
+          try { await handlers.remove(comment); }
+          catch (error) { window.alert(error.message); }
+        });
+        actions.append(edit, remove);
+      }
+      row.append(actions);
+      fragment.append(row);
+      render(Number(comment.id), depth + 1);
+    });
+  }
+  render(0, 0);
+  return fragment;
+}
+
 async function loadCommunityFeed() {
   const status = document.getElementById("community-feed-status");
   const list = document.getElementById("community-feed-list");
