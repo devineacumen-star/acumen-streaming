@@ -914,6 +914,48 @@ async function updateDisplayName(request, env) {
   }
 }
 
+async function updateMemberProfile(request, env) {
+  const body = await readBody(request);
+  if (!body || typeof body !== "object") return json({ success: false, message: "Invalid profile details." }, 400);
+  const user = await getSessionUser(request, env);
+  if (!user) return json({ success: false, message: "Your session is invalid or expired. Please sign in again." }, 401);
+  const fields = ["nationality", "gender", "date_of_birth", "residence", "languages", "interests", "occupation", "bio"];
+  const values = {};
+  for (const field of fields) {
+    const value = String(body[field] || "").normalize("NFKC").replace(/[\\u0000-\\u001F\\u007F]/g, "").trim();
+    if (value.length > (field === "bio" ? 300 : 120)) return json({ success: false, message: "One of your profile fields is too long." }, 400);
+    values[field] = value || null;
+  }
+  if (values.date_of_birth && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(values.date_of_birth) || Number.isNaN(Date.parse(values.date_of_birth)) || values.date_of_birth > new Date().toISOString().slice(0,10))) return json({ success: false, message: "Enter a valid date of birth." }, 400);
+  const allowed = ["everyone", "verified", "friends", "friends_of_friends", "custom", "private"];
+  const profileFields = ["display_name", "profile_picture", "bio", "nationality", "gender", "age", "residence", "languages", "interests", "occupation"];
+  const visibility = {};
+  const selected = body.visibility_members && typeof body.visibility_members === "object" ? body.visibility_members : {};
+  for (const field of profileFields) {
+    const rule = String(body.profile_visibility?.[field] || (["display_name", "profile_picture", "bio"].includes(field) ? "verified" : "private"));
+    if (!allowed.includes(rule)) return json({ success: false, message: "Choose a valid privacy setting for " + field + "." }, 400);
+    visibility[field] = rule;
+  }
+  const statements = [env.DB.prepare("UPDATE users SET nationality = ?, gender = ?, date_of_birth = ?, residence = ?, languages = ?, interests = ?, occupation = ?, bio = ?, profile_visibility = ?, updated_at = ? WHERE id = ?").bind(values.nationality, values.gender, values.date_of_birth, values.residence, values.languages, values.interests, values.occupation, values.bio, JSON.stringify(visibility), Math.floor(Date.now()/1000), user.id)];
+  statements.push(env.DB.prepare("DELETE FROM profile_visibility_members WHERE owner_user_id = ?").bind(user.id));
+  for (const field of profileFields) {
+    if (visibility[field] !== "custom") continue;
+    const names = Array.isArray(selected[field]) ? [...new Set(selected[field].map(v => String(v || "").trim().replace(/^@/, "").toLowerCase()))] : [];
+    if (!names.length || names.length > 50 || names.some(v => !/^[a-z0-9_.-]{3,20}$/.test(v))) return json({ success: false, message: "For selected-member privacy, enter 1 to 50 usernames for " + field + "." }, 400);
+    const marks = names.map(() => "?").join(",");
+    const found = await env.DB.prepare("SELECT id FROM users WHERE email_verified = 1 AND lower(username) IN (" + marks + ")").bind(...names).all();
+    if ((found.results || []).length !== names.length) return json({ success: false, message: "One or more selected members could not be found." }, 400);
+    for (const row of found.results) if (row.id !== user.id) statements.push(env.DB.prepare("INSERT OR IGNORE INTO profile_visibility_members (owner_user_id, field_name, viewer_user_id) VALUES (?, ?, ?)").bind(user.id, field, row.id));
+  }
+  try {
+    await env.DB.batch(statements);
+    const updated = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(user.id).first();
+    return json({ success: true, message: "Your profile and privacy settings have been saved.", user: publicProfile(updated) });
+  } catch {
+    return json({ success: false, message: "Your profile could not be saved. Please try again." }, 500);
+  }
+}
+
 async function updateBio(request, env) {
   const body = await readBody(request);
   if (!body || typeof body.bio !== "string") return json({ success: false, message: "Enter a short biography." }, 400);
@@ -2585,6 +2627,10 @@ export default {
 
     if (path === "/api/me/bio" && request.method === "POST") {
       return updateBio(request, env);
+    }
+
+    if (path === "/api/me/profile" && request.method === "POST") {
+      return updateMemberProfile(request, env);
     }
 
     if (path === "/api/community/members" && request.method === "GET") {
