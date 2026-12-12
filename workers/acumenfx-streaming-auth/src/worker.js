@@ -1657,9 +1657,11 @@ async function communityComments(request, env, url) {
     try {
       const result = await env.DB.prepare(`
         SELECT c.id, c.parent_id, c.author_name, c.body, c.created_at, c.edited_at,
+               c.media_id, cm.content_type AS media_content_type, cm.original_name AS media_original_name,
                u.username, c.user_id
         FROM community_comments c
         LEFT JOIN users u ON u.id = c.user_id
+        LEFT JOIN community_media cm ON cm.id = c.media_id
         WHERE c.content_type = ? AND c.target_id = ? AND c.status = 'visible'
         ORDER BY c.id ASC LIMIT 200
       `).bind(type, targetId).all();
@@ -1695,8 +1697,13 @@ async function communityComments(request, env, url) {
 
   const message = String(body?.body || "").trim();
   const title = String(body?.target_title || "").trim().slice(0, 160);
+  const mediaId = String(body?.media_id || "").trim() || null;
   const parentId = body?.parent_id ? Number(body.parent_id) : null;
   if (!message || message.length > 1000) return json({ success: false, message: "Write a comment of up to 1,000 characters." }, 400);
+  if (mediaId) {
+    const media = await env.DB.prepare("SELECT id FROM community_media WHERE id = ? AND owner_user_id = ?").bind(mediaId, user?.id || "").first();
+    if (!media || !user) return json({ success: false, message: "That attachment is not available to your account." }, 403);
+  }
   if (parentId !== null) {
     if (!Number.isSafeInteger(parentId) || parentId < 1) return json({ success: false, message: "Invalid reply target." }, 400);
     const parent = await env.DB.prepare("SELECT id FROM community_comments WHERE id = ? AND content_type = ? AND target_id = ? AND status = 'visible'").bind(parentId, type, targetId).first();
@@ -1711,9 +1718,9 @@ async function communityComments(request, env, url) {
   try {
     await env.DB.prepare(`
       INSERT INTO community_comments
-        (content_type, target_id, target_title, author_name, user_id, body, ip_hash, status, created_at, parent_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'visible', ?, ?)
-    `).bind(type, targetId, title, authorName, user?.id || null, message, ipHash, now, parentId).run();
+        (content_type, target_id, target_title, author_name, user_id, body, ip_hash, status, created_at, parent_id, media_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'visible', ?, ?, ?)
+    `).bind(type, targetId, title, authorName, user?.id || null, message, ipHash, now, parentId, mediaId).run();
     return json({ success: true, message: parentId ? "Your reply has been posted." : "Your comment has been posted." });
   } catch {
     return json({ success: false, message: "Your comment could not be posted. Please try again." }, 500);
@@ -1777,9 +1784,10 @@ async function communityPosts(request, env, url) {
       if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
       try {
         const result = await env.DB.prepare(`
-          SELECT c.id, c.post_id, c.parent_comment_id, c.author_name, c.body, c.created_at, c.edited_at, c.user_id, u.username, u.profile_picture
+          SELECT c.id, c.post_id, c.parent_comment_id, c.author_name, c.body, c.created_at, c.edited_at, c.user_id, c.media_id, cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.username, u.profile_picture
           FROM community_post_comments c
           LEFT JOIN users u ON u.id = c.user_id
+          LEFT JOIN community_media cm ON cm.id = c.media_id
           WHERE c.post_id = ? AND c.status = 'visible'
           ORDER BY c.id ASC LIMIT 100
         `).bind(postId).all();
@@ -1792,11 +1800,12 @@ async function communityPosts(request, env, url) {
     try {
       const viewer = user?.id || "";
       const result = await env.DB.prepare(`
-        SELECT p.id, p.author_name, p.author_username, p.body, p.audience, p.created_at,
-               u.profile_picture,
+        SELECT p.id, p.author_name, p.author_username, p.body, p.audience, p.created_at, p.media_id,
+               cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.profile_picture,
                (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
         FROM community_posts p
         LEFT JOIN users u ON u.id = p.user_id
+        LEFT JOIN community_media cm ON cm.id = p.media_id
         WHERE p.status = 'visible' AND (
           p.audience = 'public' OR p.user_id = ?
           OR (? <> '' AND p.audience = 'friends' AND EXISTS (
