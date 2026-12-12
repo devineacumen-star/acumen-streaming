@@ -798,6 +798,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .profile-edit-form input:focus {
   border-color: var(--accent);
 }
+
 #edit-profile-form label {
   color: var(--muted);
   font-size: 12px;
@@ -1597,6 +1598,7 @@ body.player-fullscreen-active {
 
 const apiBase = "https://acumenfx-tmdb.devineacumen.workers.dev";
 const imageBase = "https://image.tmdb.org/t/p";
+
 
 const PLAYER_CONFIG = {
   vidsrc: {
@@ -2423,7 +2425,8 @@ async function renderSeasons(details, version) {
       loadedEpisodes = Array.isArray(data)
         ? data
         : Array.isArray(data?.episodes)
-          ? data.episodes          : Array.isArray(data?.season?.episodes)
+          ? data.episodes
+          : Array.isArray(data?.season?.episodes)
             ? data.season.episodes
             : Array.isArray(data?.data?.episodes)
               ? data.data.episodes
@@ -3279,7 +3282,8 @@ fixtures.innerHTML = filteredMatches.map((match) => {
         <button
           class="football-match-open"
           type="button"
-          data-football-match-index="${matchIndex}"          data-football-server-index="${serverIndex}"
+          data-football-match-index="${matchIndex}"
+          data-football-server-index="${serverIndex}"
         >
           WATCH · Src${serverIndex + 1}
         </button>
@@ -4079,6 +4083,7 @@ editProfilePictureForm?.addEventListener("submit", async event => {
 
   button.disabled = true;
   button.textContent = "Saving...";
+
   try {
     const token = localStorage.getItem("acumenfx_session");
     if (!token) {
