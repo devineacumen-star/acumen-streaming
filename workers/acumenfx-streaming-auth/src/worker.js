@@ -1979,7 +1979,7 @@ async function communityPosts(request, env, url) {
       const usernames = Array.isArray(body?.audience_usernames)
         ? [...new Set(body.audience_usernames.map(v => String(v || "").trim().replace(/^@/, "").toLowerCase()))]
         : [];
-      if (!usernames.length || usernames.length > 50 || usernames.some(v => !/^[a-z0-9_]{3,24}$/.test(v))) {
+      if (!usernames.length || usernames.length > 50 || usernames.some(v => !/^[a-z0-9_.-]{3,20}$/.test(v))) {
         return json({ success: false, message: "For a custom audience, enter 1 to 50 valid verified usernames." }, 400);
       }
       const marks = usernames.map(() => "?").join(",");
