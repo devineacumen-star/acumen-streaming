@@ -5662,35 +5662,23 @@ async function openCommunityMember(username){
   try{
     const result=await accountRequest("/api/community/members?username="+encodeURIComponent(username),null,token);
     const member=result.member;details.replaceChildren();
-    const heading=communityNode("h2","",member.display_name);
-    const handle=communityNode("p","community-post-date","@"+member.username);
-    details.append(heading,handle);
+    details.append(communityNode("h2","",member.display_name||member.username),communityNode("p","community-post-date","@"+member.username));
     if(member.profile_picture){const avatar=document.createElement("img");avatar.className="community-member-avatar";avatar.src=member.profile_picture;avatar.alt="Profile picture";details.append(avatar);}
-    const profileFields=[["bio","About"],["nationality","Nationality"],["gender","Gender"],["age","Age"],["residence","Residence"],["languages","Languages"],["interests","Interests"],["occupation","Occupation"]];
-    profileFields.forEach(([key,label])=>{if(member[key]!==undefined&&member[key]!==null&&member[key]!==""){const line=communityNode("p","",label+": "+member[key]);details.append(line);}});
-    if(!profileFields.some(([key])=>member[key]))details.append(communityNode("p","","This member has chosen not to share additional profile information with you."));
-    const button=communityNode("button","btn btn-primary","");
-    button.type="button";
-    if(member.friendship==="self"){button.textContent="This is your profile";button.disabled=true;}
-    else if(member.friendship==="friends"){button.textContent="Friends";button.disabled=true;}
-    else if(member.friendship==="outgoing"){button.textContent="Friend request sent";button.disabled=true;}
-    else if(member.friendship==="incoming"){button.textContent="Check your friend requests";button.disabled=true;}
-    else{button.textContent="Add Friend";button.addEventListener("click",async()=>{button.disabled=true;try{const r=await accountRequest("/api/community/friends",{action:"request",username:member.username},token);button.textContent="Friend request sent";}catch(error){button.textContent=error.message;button.disabled=false;}});}
-    details.append(button);
-    const message=communityNode("button","btn btn-ghost","Message");
-    message.type="button";
-    message.addEventListener("click",async()=>{
-      try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}
-      catch(error){document.getElementById("community-feed-status").textContent=error.message;}
-    });
+    const fields=[["bio","About"],["nationality","Nationality"],["gender","Gender"],["age","Age"],["residence","Residence"],["languages","Languages"],["interests","Interests"],["occupation","Occupation"]];
+    let shown=0;
+    fields.forEach(([key,label])=>{if(member[key]!==undefined&&member[key]!==null&&member[key]!==""){details.append(communityNode("p","",label+": "+member[key]));shown++;}});
+    if(!shown)details.append(communityNode("p","","This member has chosen not to share additional profile information with you."));
     if(token){
-      details.append(button);
+      const friend=communityNode("button","btn btn-primary","");
+      friend.type="button";
+      if(member.friendship==="self"){friend.textContent="This is your profile";friend.disabled=true;}
+      else if(member.friendship==="friends"){friend.textContent="Friends";friend.disabled=true;}
+      else if(member.friendship==="outgoing"){friend.textContent="Friend request sent";friend.disabled=true;}
+      else if(member.friendship==="incoming"){friend.textContent="Check your friend requests";friend.disabled=true;}
+      else{friend.textContent="Add Friend";friend.addEventListener("click",async()=>{friend.disabled=true;try{await accountRequest("/api/community/friends",{action:"request",username:member.username},token);friend.textContent="Friend request sent";}catch(error){friend.textContent=error.message;friend.disabled=false;}});}
+      details.append(friend);
       const message=communityNode("button","btn btn-ghost","Message");
-      message.type="button";
-      message.addEventListener("click",async()=>{
-        try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}
-        catch(error){document.getElementById("community-feed-status").textContent=error.message;}
-      });
+      message.type="button";message.addEventListener("click",async()=>{try{const started=await accountRequest("/api/private/chats",{username:member.username},token);openPrivateMessages().then(()=>openPrivateChat(started.conversation_id));}catch(error){document.getElementById("community-feed-status").textContent=error.message;}});
       details.append(message);
     }else{
       const signin=communityNode("button","btn btn-ghost","Sign in to connect with this member");
