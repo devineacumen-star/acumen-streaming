@@ -25,6 +25,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   gap:10px;height:54px;padding:0 14px;background:rgba(7,10,10,.94);
   backdrop-filter:blur(14px);border-bottom:1px solid var(--line)
 }
+.site-back-button{height:36px;min-width:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:9px;background:#ffffff08;color:var(--ink);padding:0 9px;font-size:18px;font-weight:800;flex:none}
+.site-back-button:disabled{opacity:.35}
 .sponsored-banner{margin:10px auto 0;max-width:1180px;padding:0 14px}
 .sponsored-banner-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:11px 14px;border:1px solid #2a3a32;border-radius:10px;
@@ -379,8 +381,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   .d-title{font-size:34px}
 }
 @media(max-width:430px){
+  .hdr{gap:7px;padding-left:9px;padding-right:9px}
   .logo{font-size:11px;gap:5px}
   .logo-symbol{width:24px;height:24px}
+  .search{width:min(34vw,170px)}
   .icon-btn{padding:0 7px}
   .bottom{grid-template-columns:repeat(3,minmax(0,1fr))}
   .bottom button{padding:5px 3px}
@@ -1067,6 +1071,9 @@ body.player-fullscreen-active {
 
 
 .community-comments{margin:24px 0 34px;padding:18px;border:1px solid var(--line2);border-radius:12px;background:#101514}
+.community-discussion-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;border:1px solid var(--line2);border-radius:9px;background:#ffffff08;color:var(--accent);padding:9px 12px;font:inherit;font-size:12px;font-weight:800;text-align:left}
+.community-discussion-content{padding-top:12px}
+.community-comments-toggle{border:1px solid var(--line2);border-radius:8px;background:#ffffff08;color:var(--accent);padding:8px 11px;font:inherit;font-size:11px;font-weight:800}
 .community-comments h3{margin:0 0 6px;font-size:16px}
 .community-comments-intro,.community-comments-status{color:var(--muted);font-size:11px;line-height:1.5}
 .community-comments-form{display:grid;gap:9px;margin:14px 0}
@@ -1145,6 +1152,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 
 <body>
 <header class="hdr">
+  <button class="site-back-button" id="site-back-button" type="button" aria-label="Go back" title="Go back">‹</button>
   <a class="logo" href="#" id="go-home">
     <svg class="logo-symbol" viewBox="0 0 100 100"
       role="img" aria-label="AcumenFx symbol">
@@ -1348,6 +1356,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
   </div>
 
   <section id="detail-comments" class="community-comments" aria-label="Public comments">
+    <button class="community-discussion-toggle" type="button" aria-expanded="false">💬  Show comments</button>
+    <div class="community-discussion-content" hidden>
     <h3>Community comments</h3>
     <p class="community-comments-intro">Share your thoughts about this title. Everyone can join the discussion.</p>
     <p class="community-comments-status" role="status">Loading comments…</p>
@@ -1358,6 +1368,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
       <button type="submit">Post comment</button>
     </form>
     <div class="community-comments-list"></div>
+    </div>
   </section>
 
 </section>
@@ -1499,6 +1510,8 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
 </div>
       <div id="football-watch-links" class="mode-bar"></div>
       <section id="football-comments" class="community-comments" aria-label="Public match comments">
+        <button class="community-discussion-toggle" type="button" aria-expanded="false">💬  Show match comments</button>
+        <div class="community-discussion-content" hidden>
         <h3>Match discussion</h3>
         <p class="community-comments-intro">Share your thoughts about this match. Everyone can join the discussion.</p>
         <p class="community-comments-status" role="status">Open a match to see comments.</p>
@@ -1508,6 +1521,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#17365a55,transparent 34rem),
           <button type="submit">Post comment</button>
         </form>
         <div class="community-comments-list"></div>
+        </div>
       </section>
     </section>
   </div>
@@ -3274,6 +3288,7 @@ document.addEventListener("click", event => {
   }
   const nav = event.target.closest("[data-nav]");
   if (nav) {
+    history.pushState({acumenView:nav.dataset.nav},"",location.pathname+location.search);
     activateNav(nav.dataset.nav);
     switch (nav.dataset.nav) {
       case "home":
@@ -3310,12 +3325,14 @@ document.addEventListener("click", event => {
   }
   if (event.target.closest("#go-home")) {
     event.preventDefault();
+    history.pushState({acumenView:"home"},"",location.pathname+location.search);
     activateNav("home");
     setBrowseMode("all");
     goHome();
     loadCatalog(false);
   }
   if (event.target.closest("#btn-mylist")) {
+    history.pushState({acumenView:"mylist"},"",location.pathname+location.search);
     activateNav("mylist");
     showMyList();
   }
@@ -3531,16 +3548,37 @@ $("#load-more").addEventListener("click", () => {
 
 /* ---------- Browser navigation ---------- */
 
-window.addEventListener("popstate", () => {
+function restoreAcumenView(view) {
+  if (view === "detail") {
+    const url = new URL(location.href);
+    const id = url.searchParams.get("watch");
+    if (id) openDetail(id,url.searchParams.get("type")==="tv"?"tv":"movie");
+    return;
+  }
+  switch(view || "home") {
+    case "movies": activateNav("movies");setBrowseMode("movie");goHome();loadCatalog(false);break;
+    case "tv": activateNav("tv");setBrowseMode("tv");goHome();loadCatalog(false);break;
+    case "mylist": activateNav("mylist");showMyList();break;
+    case "advertise": activateNav("advertise");openAdvertisePage();break;
+    case "football": activateNav("football");openFootballPage();break;
+    case "community": activateNav("community");openCommunityPage();break;
+    case "messages": activateNav("messages");openPrivateMessages();break;
+    case "profile": activateNav("profile");openProfilePage();break;
+    case "signin": activateNav("signin");openAccountPage("signin");break;
+    case "signup": activateNav("signup");openAccountPage("signup");break;
+    default: activateNav("home");setBrowseMode("all");goHome();loadCatalog(false);break;
+  }
+}
+window.addEventListener("popstate", event => {
   const url = new URL(location.href);
   const id = url.searchParams.get("watch");
   const type = url.searchParams.get("type") === "tv" ? "tv" : "movie";
   if (id) openDetail(id,type);
-  else {
-    activateNav("home");
-    goHome();
-    loadCatalog(false);
-  }
+  else restoreAcumenView(event.state?.acumenView || "home");
+});
+document.getElementById("site-back-button")?.addEventListener("click",()=>{
+  if(history.state?.acumenView || history.state?.view==="detail" || new URL(location.href).searchParams.has("watch")) history.back();
+  else restoreAcumenView("home");
 });
 
 /* ---------- Startup ---------- */
@@ -5192,6 +5230,17 @@ restoreAccountSession();
       });
     }
   }
+  document.addEventListener("click",event=>{
+    const toggle=event.target.closest(".community-discussion-toggle");
+    if(!toggle)return;
+    const content=toggle.parentElement.querySelector(".community-discussion-content");
+    if(!content)return;
+    content.hidden=!content.hidden;
+    toggle.setAttribute("aria-expanded",String(!content.hidden));
+    toggle.textContent=content.hidden
+      ? (toggle.closest("#football-comments")?"💬  Show match comments":"💬  Show comments")
+      : (toggle.closest("#football-comments")?"💬  Hide match comments":"💬  Hide comments");
+  });
   window.loadCommunityComments = loadCommunityComments;
 })();
 </script>
@@ -5302,21 +5351,24 @@ function buildCommunityCommentThread(comments, handlers) {
         });
         actions.append(report);
       }
-      if (comment.is_mine && Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
-        const edit = communityNode("button", "", "Edit"); edit.type = "button";
-        edit.addEventListener("click", async () => {
-          const value = window.prompt("Edit your comment:", comment.body || "");
-          if (value === null || !value.trim()) return;
-          try { await handlers.edit(comment, value.trim()); }
-          catch (error) { window.alert(error.message); }
-        });
+      if (comment.is_mine) {
+        if (Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
+          const edit = communityNode("button", "", "Edit"); edit.type = "button";
+          edit.addEventListener("click", async () => {
+            const value = window.prompt("Edit your comment:", comment.body || "");
+            if (value === null || !value.trim()) return;
+            try { await handlers.edit(comment, value.trim()); }
+            catch (error) { window.alert(error.message); }
+          });
+          actions.append(edit);
+        }
         const remove = communityNode("button", "", "Delete"); remove.type = "button";
         remove.addEventListener("click", async () => {
           if (!window.confirm("Delete this comment? Replies will remain in the conversation.")) return;
           try { await handlers.remove(comment); }
           catch (error) { window.alert(error.message); }
         });
-        actions.append(edit, remove);
+        actions.append(remove);
       }
       row.append(actions);
       fragment.append(row);
@@ -5373,11 +5425,25 @@ async function loadCommunityFeed() {
       const audienceNames={public:"Public",friends:"Friends",friends_of_friends:"Friends of Friends",custom:"Selected Members"};
       card.append(communityNode("div","community-post-date","Visible to: "+(audienceNames[post.audience]||"Public")));
       const actions=communityNode("div","community-post-actions");
-      const commentsButton=communityNode("button","","Comments ("+Number(post.comments_count||0)+")");
+      const commentsButton=communityNode("button","community-comments-toggle","💬  "+Number(post.comments_count||0)+" comments");
       commentsButton.type="button";
+      commentsButton.setAttribute("aria-expanded","false");
+      commentsButton.setAttribute("aria-label","Show comments for this post");
       const reportButton=communityNode("button","","Report");
       reportButton.type="button";
-      actions.append(commentsButton,reportButton);
+      actions.append(commentsButton);
+      if(post.is_mine){
+        const deletePost=communityNode("button","","Delete post");
+        deletePost.type="button";
+        deletePost.addEventListener("click",async()=>{
+          if(!window.confirm("Delete your post? This will remove it from the Community feed."))return;
+          deletePost.disabled=true;
+          try{const result=await accountRequest("/api/community/posts",{post_id:post.id,action:"delete_post"},localStorage.getItem("acumenfx_session"));status.textContent=result.message;await loadCommunityFeed();}
+          catch(error){status.textContent=error.message;deletePost.disabled=false;}
+        });
+        actions.append(deletePost);
+      }
+      actions.append(reportButton);
       card.append(actions);
       const commentsArea=communityNode("section","community-post-comments");
       commentsArea.hidden=true;
@@ -5411,7 +5477,7 @@ async function loadCommunityFeed() {
             }));
           }
           commentsLoaded=true;
-          commentsButton.textContent="Comments ("+data.comments.length+")";
+          commentsButton.textContent="💬  "+data.comments.length+" comments";
         } catch(error) {
           commentsLoaded=false;
           commentsStatus.textContent=error.message || "Comments could not be loaded.";
@@ -5419,12 +5485,13 @@ async function loadCommunityFeed() {
       }
       commentsButton.addEventListener("click",async()=>{
         commentsArea.hidden=!commentsArea.hidden;
+        commentsButton.setAttribute("aria-expanded",String(!commentsArea.hidden));
+        commentsButton.setAttribute("aria-label",commentsArea.hidden?"Show comments for this post":"Hide comments for this post");
         if(commentsArea.hidden)return;
         if(!commentsLoaded) await refreshPostComments();
       });
       commentForm.addEventListener("submit",async event=>{
         event.preventDefault();submit.disabled=true;submit.textContent="Posting…";
-        commentsArea.hidden=false;
         commentsStatus.textContent="Posting your comment…";
         try{
           const uploaded=attachment.files[0]?await uploadCommunityMedia(attachment.files[0]):null;
@@ -5435,6 +5502,9 @@ async function loadCommunityFeed() {
           commentsLoaded=false;
           await refreshPostComments();
           commentsStatus.textContent=response.message || "Your comment has been posted.";
+          commentsArea.hidden=true;
+          commentsButton.setAttribute("aria-expanded","false");
+          commentsButton.setAttribute("aria-label","Show comments for this post");
         }catch(error){
           commentsStatus.textContent=error.message || "Your comment could not be posted.";
         }
@@ -5621,7 +5691,7 @@ async function deletePrivateMessage(messageId,mode){
 async function loadPrivateMessages(){
  if(!privateActiveConversation)return;const list=document.getElementById("private-message-list");list.replaceChildren();
  try{const r=await accountRequest("/api/private/chats/"+privateActiveConversation+"/messages",null,privateToken());if(!r.messages.length)list.append(privateNode("div","private-empty","This is the beginning of your private conversation."));
- privateMediaObjectUrls.forEach(url=>URL.revokeObjectURL(url));privateMediaObjectUrls=[];r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"));if(m.body&&m.body!=="Shared an attachment")b.append(privateNode("div","private-message-body",m.body));if(m.media_id){const mediaWrap=privateNode("div","");const loading=privateNode("div","private-status","Loading private attachment…");mediaWrap.append(loading);b.append(mediaWrap);(async()=>{try{const response=await fetch(AUTH_API+"/api/private/media/"+encodeURIComponent(m.media_id),{headers:{Authorization:"Bearer "+privateToken()}});if(!response.ok)throw new Error("Attachment unavailable");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);privateMediaObjectUrls.push(objectUrl);mediaWrap.replaceChildren();if(String(m.media_content_type||"").startsWith("image/")){const img=document.createElement("img");img.className="private-message-attachment";img.src=objectUrl;img.alt=m.media_original_name||"Shared image";mediaWrap.append(img);}else if(String(m.media_content_type||"").startsWith("video/")){const video=document.createElement("video");video.className="private-message-attachment";video.controls=true;video.playsInline=true;video.src=objectUrl;mediaWrap.append(video);}else{const link=privateNode("a","private-message-file-link",m.media_original_name||"Download attachment");link.href=objectUrl;link.download=m.media_original_name||"attachment";link.target="_blank";link.rel="noopener";mediaWrap.append(link);}}catch(error){loading.textContent="This attachment could not be loaded.";}})();}b.append(privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));const actions=privateNode("div","private-message-actions");const own=privateNode("button","private-message-delete","Delete for me");own.type="button";own.addEventListener("click",()=>deletePrivateMessage(m.id,"me"));actions.append(own);if(mine&&Math.floor(Date.now()/1000)-Number(m.created_at)<=900){const everyone=privateNode("button","private-message-delete","Delete for everyone");everyone.type="button";everyone.addEventListener("click",()=>deletePrivateMessage(m.id,"everyone"));actions.append(everyone);}b.append(actions);list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
+ privateMediaObjectUrls.forEach(url=>URL.revokeObjectURL(url));privateMediaObjectUrls=[];r.messages.forEach(m=>{const mine=m.is_mine===1,b=privateNode("article","private-message"+(mine?" mine":""));b.append(privateNode("div","private-message-author",mine?"You":m.sender_name||m.username||"Member"));if(m.body&&m.body!=="Shared an attachment")b.append(privateNode("div","private-message-body",m.body));if(m.media_id){const mediaWrap=privateNode("div","");const loading=privateNode("div","private-status","Loading private attachment…");mediaWrap.append(loading);b.append(mediaWrap);(async()=>{try{const response=await fetch(AUTH_API+"/api/private/media/"+encodeURIComponent(m.media_id),{headers:{Authorization:"Bearer "+privateToken()}});if(!response.ok)throw new Error("Attachment unavailable");const blob=await response.blob(),objectUrl=URL.createObjectURL(blob);privateMediaObjectUrls.push(objectUrl);mediaWrap.replaceChildren();if(String(m.media_content_type||"").startsWith("image/")){const img=document.createElement("img");img.className="private-message-attachment";img.src=objectUrl;img.alt=m.media_original_name||"Shared image";mediaWrap.append(img);}else if(String(m.media_content_type||"").startsWith("video/")){const video=document.createElement("video");video.className="private-message-attachment";video.controls=true;video.playsInline=true;video.src=objectUrl;mediaWrap.append(video);}else{const link=privateNode("a","private-message-file-link",m.media_original_name||"Download attachment");link.href=objectUrl;link.download=m.media_original_name||"attachment";link.target="_blank";link.rel="noopener";mediaWrap.append(link);}}catch(error){loading.textContent="This attachment could not be loaded.";}})();}b.append(privateNode("div","private-message-time",new Date(m.created_at*1000).toLocaleString()));const actions=privateNode("div","private-message-actions");const own=privateNode("button","private-message-delete","Delete for me");own.type="button";own.addEventListener("click",()=>deletePrivateMessage(m.id,"me"));actions.append(own);if(mine){const everyone=privateNode("button","private-message-delete","Delete for everyone");everyone.type="button";everyone.addEventListener("click",()=>deletePrivateMessage(m.id,"everyone"));actions.append(everyone);}b.append(actions);list.append(b);});list.scrollTop=list.scrollHeight;privateStatus("private-message-status","");
  }catch(e){privateStatus("private-message-status",e.message);}
 }
 document.getElementById("private-member-search")?.addEventListener("input",async e=>{
