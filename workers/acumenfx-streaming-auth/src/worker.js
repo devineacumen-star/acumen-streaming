@@ -1848,7 +1848,7 @@ async function communityPosts(request, env, url) {
       if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
       try {
         const result = await env.DB.prepare(`
-          SELECT c.id, c.post_id, c.parent_comment_id, c.author_name, c.body, c.created_at, c.edited_at, c.user_id, c.media_id, cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.username, u.profile_picture
+          SELECT c.id, c.post_id, c.parent_comment_id, CASE WHEN c.user_id IS NOT NULL THEN u.username ELSE c.author_name END AS author_name, c.body, c.created_at, c.edited_at, c.user_id, c.media_id, cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.username
           FROM community_post_comments c
           LEFT JOIN users u ON u.id = c.user_id
           LEFT JOIN community_media cm ON cm.id = c.media_id
@@ -1864,8 +1864,8 @@ async function communityPosts(request, env, url) {
     try {
       const viewer = user?.id || "";
       const result = await env.DB.prepare(`
-        SELECT p.id, p.user_id, p.author_name, p.author_username, p.body, p.audience, p.created_at,
-               cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.profile_picture,
+        SELECT p.id, p.user_id, p.author_username AS author_name, p.author_username, p.body, p.audience, p.created_at,
+               cm.content_type AS media_content_type, cm.original_name AS media_original_name,
                (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
         FROM community_posts p
         LEFT JOIN users u ON u.id = p.user_id
@@ -2069,17 +2069,17 @@ async function communityFriends(request, env, user) {
   if (request.method === "GET") {
     try {
       const pairRows = await env.DB.prepare(`
-        SELECT u.username, u.display_name, u.profile_picture
+        SELECT u.username
         FROM friendships f JOIN users u ON u.id = CASE WHEN f.user_low_id = ? THEN f.user_high_id ELSE f.user_low_id END
         WHERE f.user_low_id = ? OR f.user_high_id = ? ORDER BY u.username
       `).bind(user.id, user.id, user.id).all();
       const incoming = await env.DB.prepare(`
-        SELECT r.id, u.username, u.display_name, u.profile_picture, r.created_at
+        SELECT r.id, u.username, r.created_at
         FROM friend_requests r JOIN users u ON u.id = r.requester_id
         WHERE r.addressee_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 50
       `).bind(user.id).all();
       const outgoing = await env.DB.prepare(`
-        SELECT r.id, u.username, u.display_name, r.created_at
+        SELECT r.id, u.username, r.created_at
         FROM friend_requests r JOIN users u ON u.id = r.addressee_id
         WHERE r.requester_id = ? AND r.status = 'pending' ORDER BY r.id DESC LIMIT 50
       `).bind(user.id).all();
@@ -2195,12 +2195,12 @@ async function privateMemberSearch(env, url, user) {
   if (q.length < 2) return json({ success: true, members: [] });
   try {
     const result = await env.DB.prepare(`
-      SELECT username, display_name, profile_picture
+      SELECT username
       FROM users
       WHERE email_verified = 1 AND id <> ?
-        AND (username LIKE ? OR display_name LIKE ?)
+        AND username LIKE ?
       ORDER BY username LIMIT 20
-    `).bind(user.id, "%" + q + "%", "%" + q + "%").all();
+    `).bind(user.id, "%" + q + "%").all();
     return json({ success: true, members: result.results || [] });
   } catch {
     return json({ success: false, message: "Member search is temporarily unavailable." }, 500);
@@ -2262,7 +2262,7 @@ async function privateListConversations(env, user) {
         (SELECT m.body FROM private_messages m WHERE m.conversation_id = c.id AND m.deleted_for_everyone_at IS NULL AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) ORDER BY m.id DESC LIMIT 1) AS last_message,
         (SELECT m.created_at FROM private_messages m WHERE m.conversation_id = c.id AND m.deleted_for_everyone_at IS NULL AND NOT EXISTS (SELECT 1 FROM private_message_hidden h WHERE h.message_id = m.id AND h.user_id = ?) ORDER BY m.id DESC LIMIT 1) AS last_message_at,
         (SELECT u.username FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_username,
-        (SELECT COALESCE(u.display_name, u.username) FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_name,
+        (SELECT u.username FROM private_conversation_members pm JOIN users u ON u.id = pm.user_id WHERE pm.conversation_id = c.id AND pm.user_id <> ? LIMIT 1) AS other_name,
         (SELECT COUNT(*) FROM private_conversation_members pm WHERE pm.conversation_id = c.id) AS member_count
       FROM private_conversations c
       JOIN private_conversation_members mine ON mine.conversation_id = c.id
@@ -2286,7 +2286,7 @@ async function privateChatMessages(request, env, user, id) {
         SELECT m.id, m.conversation_id, m.sender_user_id, m.body, m.created_at,
           pm.id AS media_id, pm.content_type AS media_content_type,
           pm.file_size AS media_file_size, pm.original_name AS media_original_name,
-          u.username, COALESCE(u.display_name, u.username) AS sender_name,
+          u.username, u.username AS sender_name,
           CASE WHEN m.sender_user_id = ? THEN 1 ELSE 0 END AS is_mine
         FROM private_messages m JOIN users u ON u.id = m.sender_user_id
         LEFT JOIN private_media pm ON pm.message_id = m.id
