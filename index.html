@@ -5666,8 +5666,10 @@ async function openCommunityMember(username){
     const handle=communityNode("p","community-post-date","@"+member.username);
     details.append(heading,handle);
     if(member.profile_picture){const avatar=document.createElement("img");avatar.className="community-member-avatar";avatar.src=member.profile_picture;avatar.alt="Profile picture";details.append(avatar);}
-    const bio=communityNode("p","",member.bio||"This member hasn't added a biography yet.");
-    details.append(bio);
+    if(member.profile_picture){const avatar=document.createElement("img");avatar.className="community-member-avatar";avatar.src=member.profile_picture;avatar.alt="Profile picture";details.append(avatar);}
+    const profileFields=[["bio","About"],["nationality","Nationality"],["gender","Gender"],["age","Age"],["residence","Residence"],["languages","Languages"],["interests","Interests"],["occupation","Occupation"]];
+    profileFields.forEach(([key,label])=>{if(member[key]!==undefined&&member[key]!==null&&member[key]!==""){const line=communityNode("p","",label+": "+member[key]);details.append(line);}});
+    if(!profileFields.some(([key])=>member[key]))details.append(communityNode("p","","This member has chosen not to share additional profile information with you."));
     const button=communityNode("button","btn btn-primary","");
     button.type="button";
     if(member.friendship==="self"){button.textContent="This is your profile";button.disabled=true;}
