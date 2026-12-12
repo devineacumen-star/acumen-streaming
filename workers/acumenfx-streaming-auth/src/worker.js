@@ -2282,6 +2282,67 @@ function hasFileSignature(bytes, mime) {
   return false;
 }
 
+async function uploadCommunityMedia(request, env, user) {
+  if (!env.MEDIA) return json({ success: false, message: "Community media storage is not configured." }, 503);
+  if (!await checkRateLimit(request, env, "community-media-upload:" + user.id, 15)) return json({ success: false, message: "Too many uploads. Please wait and try again." }, 429);
+  const declaredLength = Number(request.headers.get("Content-Length") || 0);
+  if (declaredLength > 32 * 1024 * 1024) return json({ success: false, message: "This upload is too large." }, 413);
+  let form;
+  try { form = await request.formData(); } catch { return json({ success: false, message: "Choose a valid file." }, 400); }
+  const file = form.get("file");
+  if (!file || typeof file.arrayBuffer !== "function") return json({ success: false, message: "The upload must contain a file." }, 400);
+  const rules = {
+    "image/jpeg": { max: 10*1024*1024, ext: "jpg", kind: "image" },
+    "image/png": { max: 10*1024*1024, ext: "png", kind: "image" },
+    "image/webp": { max: 10*1024*1024, ext: "webp", kind: "image" },
+    "image/gif": { max: 10*1024*1024, ext: "gif", kind: "image" },
+    "video/mp4": { max: 30*1024*1024, ext: "mp4", kind: "video" },
+    "video/webm": { max: 30*1024*1024, ext: "webm", kind: "video" }
+  };
+  const mime = String(file.type || "").toLowerCase(), rule = rules[mime];
+  if (!rule) return json({ success: false, message: "Use a JPG, PNG, WebP, GIF, MP4 or WebM file." }, 415);
+  if (file.size < 1 || file.size > rule.max) return json({ success: false, message: rule.kind === "video" ? "Videos are limited to 30 MB." : "Images are limited to 10 MB." }, 413);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!hasFileSignature(bytes, mime)) return json({ success: false, message: "The file contents do not match its file type." }, 415);
+  const id = crypto.randomUUID(), key = "community/" + user.id + "/" + id + "." + rule.ext;
+  const name = String(file.name || "community-upload").replace(/[\/\\\x00-\x1f\x7f]/g, "_").slice(0,120);
+  try {
+    await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: mime, cacheControl: "private, no-store" } });
+    try {
+      await env.DB.prepare("INSERT INTO community_media (id, owner_user_id, object_key, content_type, file_size, original_name, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, user.id, key, mime, file.size, name, Math.floor(Date.now()/1000)).run();
+    } catch (error) { await env.MEDIA.delete(key); throw error; }
+    return json({ success: true, media: { id, type: rule.kind, content_type: mime, name, size: file.size } }, 201);
+  } catch { return json({ success: false, message: "The file could not be saved." }, 500); }
+}
+
+async function readCommunityMedia(request, env, url, mediaId) {
+  if (!env.MEDIA || !/^[0-9a-f-]{36}$/i.test(mediaId)) return json({ success: false, message: "Media not found." }, 404);
+  const token = request.headers.get("Authorization");
+  const viewer = token ? await getSessionUser(request, env) : null;
+  if (token && !viewer) return json({ success: false, message: "Please sign in again." }, 401);
+  try {
+    const media = await env.DB.prepare("SELECT object_key, content_type, original_name FROM community_media WHERE id = ?").bind(mediaId).first();
+    if (!media) return json({ success: false, message: "Media not found." }, 404);
+    const post = await env.DB.prepare("SELECT id FROM community_posts WHERE media_id = ? AND status = 'visible' LIMIT 1").bind(mediaId).first();
+    const postComment = await env.DB.prepare("SELECT post_id FROM community_post_comments WHERE media_id = ? AND status = 'visible' LIMIT 1").bind(mediaId).first();
+    const publicComment = await env.DB.prepare("SELECT id FROM community_comments WHERE media_id = ? AND status = 'visible' LIMIT 1").bind(mediaId).first();
+    let allowed = Boolean(publicComment);
+    if (post) allowed = await canViewCommunityPost(env, post.id, viewer?.id);
+    if (postComment) allowed = await canViewCommunityPost(env, postComment.post_id, viewer?.id);
+    if (!allowed) return json({ success: false, message: "Media not found." }, 404);
+    const object = await env.MEDIA.get(media.object_key);
+    if (!object) return json({ success: false, message: "Media not found." }, 404);
+    const headers = new Headers(corsHeaders());
+    headers.set("Content-Type", media.content_type);
+    headers.set("Content-Length", String(object.size));
+    headers.set("Content-Disposition", "inline");
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+    return new Response(object.body, { status: 200, headers });
+  } catch { return json({ success: false, message: "Media could not be retrieved." }, 500); }
+}
+
 async function uploadPrivateChatMedia(request, env, user, conversationId) {
   if (!env.MEDIA) return json({ success: false, message: "Private media storage is not configured." }, 503);
   if (!Number.isSafeInteger(conversationId) || conversationId < 1) return json({ success: false, message: "Invalid conversation." }, 400);
