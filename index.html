@@ -4815,6 +4815,34 @@ deleteAccountForm?.addEventListener("submit", async event => {
   }
 });
 
+function updateSponsoredBannerVisibility() {
+  const banner = document.getElementById("sponsored-banner");
+  const moviePlayer = document.getElementById("player-wrap");
+  const footballPlayer = document.getElementById("embed-sportex-player-wrap");
+  if (!banner) return;
+  const playing = (moviePlayer && !moviePlayer.hidden) ||
+    (footballPlayer && !footballPlayer.hidden);
+  banner.hidden = Boolean(playing);
+}
+
+const sponsoredBanner = document.getElementById("sponsored-banner");
+const sponsoredBannerLink = document.getElementById("sponsored-banner-link");
+if (sponsoredBannerLink) {
+  sponsoredBannerLink.addEventListener("click", event => {
+    event.preventDefault();
+    openAdvertisePage();
+  });
+}
+const sponsoredPlayerObserver = new MutationObserver(updateSponsoredBannerVisibility);
+["player-wrap", "embed-sportex-player-wrap"].forEach(id => {
+  const player = document.getElementById(id);
+  if (player) sponsoredPlayerObserver.observe(player, {
+    attributes: true,
+    attributeFilter: ["hidden"]
+  });
+});
+updateSponsoredBannerVisibility();
+
 async function restoreAccountSession() {
   const token = localStorage.getItem("acumenfx_session");
 
