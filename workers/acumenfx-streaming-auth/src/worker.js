@@ -1683,7 +1683,7 @@ async function communityComments(request, env, url) {
       WHERE id = ? AND content_type = ? AND target_id = ? AND status = 'visible'
     `).bind(id, type, targetId).first();
     if (!existing || existing.user_id !== user.id) return json({ success: false, message: "You can only manage your own comment." }, 403);
-    if (now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited or deleted during the first 50 seconds." }, 403);
+    if (action === "edit" && now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited during the first 50 seconds." }, 403);
     if (action === "delete") {
       await env.DB.prepare("UPDATE community_comments SET parent_id = NULL WHERE parent_id = ?").bind(id).run();
       await env.DB.prepare("UPDATE community_comments SET status = 'hidden', body = 'This comment was deleted.' WHERE id = ?").bind(id).run();
@@ -1800,7 +1800,7 @@ async function communityPosts(request, env, url) {
     try {
       const viewer = user?.id || "";
       const result = await env.DB.prepare(`
-        SELECT p.id, p.author_name, p.author_username, p.body, p.audience, p.created_at, p.media_id,
+        SELECT p.id, p.user_id, p.author_name, p.author_username, p.body, p.audience, p.created_at,
                cm.content_type AS media_content_type, cm.original_name AS media_original_name, u.profile_picture,
                (SELECT COUNT(*) FROM community_post_comments c WHERE c.post_id = p.id AND c.status = 'visible') AS comments_count
         FROM community_posts p
@@ -1828,7 +1828,7 @@ async function communityPosts(request, env, url) {
         ORDER BY p.id DESC LIMIT 50
       `).bind(viewer, viewer, viewer, viewer, viewer, viewer, viewer,
         viewer, viewer, viewer, viewer).all();
-      return json({ success: true, posts: result.results || [] });
+      return json({ success: true, posts: (result.results || []).map(post => ({ ...post, is_mine: Boolean(user && post.user_id === user.id) })) });
     } catch (error) {
       console.error("community feed read failed", String(error));
       return json({ success: false, message: "The community feed could not be loaded." }, 500);
@@ -1842,12 +1842,19 @@ async function communityPosts(request, env, url) {
     const now = Math.floor(Date.now() / 1000);
     if (!Number.isSafeInteger(postId) || postId < 1) return json({ success: false, message: "Invalid post." }, 400);
     if (!await canViewCommunityPost(env, postId, user?.id)) return json({ success: false, message: "This post is not available to your account." }, 404);
+    if (action === "delete_post") {
+      if (!user) return json({ success: false, message: "Sign in to delete your post." }, 401);
+      const ownedPost = await env.DB.prepare("SELECT id, user_id FROM community_posts WHERE id = ? AND status = 'visible'").bind(postId).first();
+      if (!ownedPost || ownedPost.user_id !== user.id) return json({ success: false, message: "You can only delete your own post." }, 403);
+      await env.DB.prepare("UPDATE community_posts SET status = 'hidden', updated_at = ? WHERE id = ? AND user_id = ?").bind(now, postId, user.id).run();
+      return json({ success: true, message: "Your post has been deleted." });
+    }
     if (action === "edit" || action === "delete") {
       if (!user) return json({ success: false, message: "Sign in to manage your comment." }, 401);
       const id = Number(body?.comment_id);
       const existing = await env.DB.prepare("SELECT id, user_id, created_at FROM community_post_comments WHERE id = ? AND post_id = ? AND status = 'visible'").bind(id, postId).first();
       if (!existing || existing.user_id !== user.id) return json({ success: false, message: "You can only manage your own comment." }, 403);
-      if (now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited or deleted during the first 50 seconds." }, 403);
+      if (action === "edit" && now - Number(existing.created_at) > 50) return json({ success: false, message: "Comments can only be edited during the first 50 seconds." }, 403);
       if (action === "delete") {
         await env.DB.prepare("UPDATE community_post_comments SET parent_comment_id = NULL WHERE parent_comment_id = ?").bind(id).run();
         await env.DB.prepare("UPDATE community_post_comments SET status = 'hidden', body = 'This comment was deleted.' WHERE id = ?").bind(id).run();
@@ -2241,7 +2248,6 @@ async function privateDeleteMessage(request, env, user, conversationId, messageI
   if (mode === "everyone") {
     if (message.sender_user_id !== user.id) return json({ success: false, message: "You can only delete your own messages for everyone." }, 403);
     if (message.deleted_for_everyone_at) return json({ success: true, mode: "everyone", message: "This message has already been deleted for everyone." });
-    if (now - Number(message.created_at) > 900) return json({ success: false, message: "Delete for everyone is available for 15 minutes after sending." }, 400);
     await env.DB.prepare("UPDATE private_messages SET deleted_for_everyone_at = ?, deleted_for_everyone_by = ? WHERE id = ? AND conversation_id = ? AND sender_user_id = ? AND deleted_for_everyone_at IS NULL").bind(now, user.id, messageId, conversationId, user.id).run();
     return json({ success: true, mode: "everyone", message: "Message deleted for everyone." });
   }
