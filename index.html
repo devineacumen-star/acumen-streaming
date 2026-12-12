@@ -5267,6 +5267,7 @@ function buildCommunityCommentThread(comments, handlers) {
       row.append(author);
       if (comment.username) row.append(communityNode("span", "community-post-date", " @" + comment.username));
       row.append(communityNode("p", "", comment.body || ""));
+      row.append(communityNode("small", "community-post-date", comment.created_at ? new Date(Number(comment.created_at)*1000).toLocaleString() : ""));
       if (comment.media_id) { const media=communityNode("div","");displayCommunityMedia(media,comment.media_id,comment.media_content_type,comment.media_original_name);row.append(media); }
       if (comment.edited_at) row.append(communityNode("small", "community-post-date", "Edited"));
       const actions = communityNode("div", "community-post-actions");
@@ -5289,6 +5290,18 @@ function buildCommunityCommentThread(comments, handlers) {
         row.append(form);
       });
       actions.append(reply);
+      if (comment.content_type) {
+        const report=communityNode("button","","Report");report.type="button";
+        report.addEventListener("click",async()=>{
+          if(!window.confirm("Report this comment for review?"))return;
+          try{
+            const response=await fetch(AUTH_API+"/api/community/comments/report",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({comment_id:Number(comment.id),reason:"Community report"})});
+            const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||"Report failed.");
+            report.textContent="Reported";report.disabled=true;
+          }catch(error){window.alert(error.message);}
+        });
+        actions.append(report);
+      }
       if (comment.is_mine && Math.floor(Date.now()/1000) - Number(comment.created_at) <= 50) {
         const edit = communityNode("button", "", "Edit"); edit.type = "button";
         edit.addEventListener("click", async () => {
