@@ -25,6 +25,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
   gap:10px;height:54px;padding:0 14px;background:rgba(7,10,10,.94);
   backdrop-filter:blur(14px);border-bottom:1px solid var(--line)
 }
+.sponsored-banner{margin:10px auto 0;max-width:1180px;padding:0 14px}
+.sponsored-banner-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:11px 14px;border:1px solid #2a3a32;border-radius:10px;
+  background:linear-gradient(105deg,#17231d,#101514);min-height:66px}
+.sponsored-banner-copy{min-width:0}
+.sponsored-banner-label{display:block;color:var(--accent);font-size:9px;
+  font-weight:900;letter-spacing:.14em;margin-bottom:4px}
+.sponsored-banner-message{margin:0;color:var(--ink);font-size:12px;line-height:1.5}
+.sponsored-banner-cta{flex:none;border:1px solid var(--accent);border-radius:7px;
+  padding:8px 10px;color:var(--accent);font-size:10px;font-weight:800;
+  text-decoration:none;white-space:nowrap}
+@media(max-width:420px){.sponsored-banner{padding:0 9px}
+  .sponsored-banner-inner{padding:9px 10px;gap:8px}
+  .sponsored-banner-message{font-size:10px}.sponsored-banner-cta{font-size:9px;padding:7px}}
 .logo{font-weight:900;display:flex;align-items:center;gap:8px;
   color:var(--ink);text-decoration:none;white-space:nowrap}
 .logo-symbol{width:26px;height:26px;display:block;flex:none}
@@ -1047,6 +1061,16 @@ body.player-fullscreen-active {
     ♡ <span id="list-count">0</span>
   </button>
 </header>
+
+<div id="sponsored-banner" class="sponsored-banner" aria-label="Sponsored message">
+  <div class="sponsored-banner-inner">
+    <div class="sponsored-banner-copy">
+      <span class="sponsored-banner-label">SPONSORED</span>
+      <p class="sponsored-banner-message">Put your brand in front of a wider audience and create opportunities to grow your business.</p>
+    </div>
+    <a class="sponsored-banner-cta" href="#advertise" id="sponsored-banner-link">Advertise</a>
+  </div>
+</div>
 
 <main>
 <section id="member-home-page" class="wrap member-home" hidden>
