@@ -5094,53 +5094,43 @@ restoreAccountSession();
     endpoint.searchParams.set("type", type);
     endpoint.searchParams.set("target_id", targetId);
     try {
-      const response = await fetch(endpoint.toString(), { cache: "no-store" });
+      const response = await fetch(endpoint.toString(), { cache: "no-store", headers: token ? { Authorization: "Bearer " + token } : {} });
       const result = await response.json();
       if (!response.ok || !result.success) throw new Error(result.message || "Comments unavailable.");
       const comments = Array.isArray(result.comments) ? result.comments : [];
       if (status) status.textContent = comments.length
         ? "Join the conversation. Please keep comments respectful."
         : "No comments yet. Be the first to share your thoughts.";
-      comments.forEach(comment => {
-        const article = document.createElement("article");
-        article.className = "community-comment";
-        const head = document.createElement("div");
-        head.className = "community-comment-head";
-        const author = document.createElement("strong");
-        author.className = "community-comment-author";
-        author.textContent = comment.author_name || "Guest";
-        const date = document.createElement("span");
-        date.className = "community-comment-date";
-        date.textContent = comment.created_at
-          ? new Date(Number(comment.created_at) * 1000).toLocaleString()
-          : "";
-        head.append(author, date);
-        const body = document.createElement("p");
-        body.className = "community-comment-body";
-        body.textContent = comment.body || "";
-        const report = document.createElement("button");
-        report.type = "button";
-        report.className = "community-comment-report";
-        report.textContent = "Report";
-        report.addEventListener("click", async () => {
-          if (!window.confirm("Report this comment for review?")) return;
-          try {
-            const reportResponse = await fetch(AUTH_API + "/api/community/comments/report", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ comment_id: Number(comment.id), reason: "Community report" })
-            });
-            const reportResult = await reportResponse.json();
-            if (!reportResponse.ok || !reportResult.success) throw new Error(reportResult.message || "Report failed.");
-            report.textContent = "Reported";
-            report.disabled = true;
-          } catch (error) {
-            window.alert(error.message);
+      if (comments.length) {
+        list.append(buildCommunityCommentThread(comments, {
+          reply: async (comment, body) => {
+            const currentToken=localStorage.getItem("acumenfx_session");
+            if (!currentToken) throw new Error("Sign in to reply to a comment.");
+            const headers={"Content-Type":"application/json",Authorization:"Bearer "+currentToken};
+            const replyUrl=new URL("/api/community/comments",AUTH_API);
+            replyUrl.searchParams.set("type",type);replyUrl.searchParams.set("target_id",targetId);
+            const response=await fetch(replyUrl.toString(),{method:"POST",headers,body:JSON.stringify({target_title:title,parent_id:comment.id,body})});
+            const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||"Reply failed.");
+            await loadCommunityComments(containerId,type,targetId,title);
+          },
+          edit: async (comment, body) => {
+            const currentToken=localStorage.getItem("acumenfx_session");
+            if (!currentToken) throw new Error("Sign in to edit your comment.");
+            const replyUrl=new URL("/api/community/comments",AUTH_API);replyUrl.searchParams.set("type",type);replyUrl.searchParams.set("target_id",targetId);
+            const response=await fetch(replyUrl.toString(),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+currentToken},body:JSON.stringify({action:"edit",comment_id:comment.id,body})});
+            const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||"Edit failed.");
+            await loadCommunityComments(containerId,type,targetId,title);
+          },
+          remove: async comment => {
+            const currentToken=localStorage.getItem("acumenfx_session");
+            if (!currentToken) throw new Error("Sign in to delete your comment.");
+            const replyUrl=new URL("/api/community/comments",AUTH_API);replyUrl.searchParams.set("type",type);replyUrl.searchParams.set("target_id",targetId);
+            const response=await fetch(replyUrl.toString(),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+currentToken},body:JSON.stringify({action:"delete",comment_id:comment.id})});
+            const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||"Delete failed.");
+            await loadCommunityComments(containerId,type,targetId,title);
           }
-        });
-        article.append(head, body, report);
-        list.append(article);
-      });
+        }));
+      }
     } catch (error) {
       if (status) status.textContent = error.message || "Comments could not be loaded.";
     }
